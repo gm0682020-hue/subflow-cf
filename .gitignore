@@ -26,8 +26,12 @@ uploads/
 # Cloudflare / Wrangler local state & generated artifacts
 .wrangler/
 **/.wrangler/
+**/.wrangler.*.jsonc
+.subflow-credentials*
 packages/worker/dist-assets/
 packages/worker/worker-configuration.d.ts
+packages/installer/dist-bin/
+packages/installer/sea-build/
 release-assets/
 
 # Dependencies & build outputs

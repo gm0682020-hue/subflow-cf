@@ -44,6 +44,24 @@
 
 ---
 
+## نصب خودکار تک‌فایلی (پیشنهادی برای کامپیوتر شخصی)
+
+فایل اجرایی آمادهٔ سیستم‌عامل خود را از بخش [**آخرین انتشار (GitHub Releases)**](https://github.com/gm0682020-hue/subflow-cf/releases/latest) دانلود و اجرا کنید (`subflow-cf-installer-windows-x64.exe` برای ویندوز، `subflow-cf-installer-linux-x64` برای لینوکس و `subflow-cf-installer-macos-arm64` برای مک). این فایل به‌صورت کاملاً خودکار از طریق ابزار CLI (`wrangler`) به حساب کلادفلر شما متصل می‌شود، توکن ربات تلگرام را راستی‌آزمایی می‌کند، پروژه را بیلد و روی Worker/Pages منتشر می‌کند، تمام کلیدهای رمزنگاری و سکرت‌ها را تولید و تزریق (`wrangler secret bulk`) می‌کند و وب‌هوک تلگرام را ثبت و تست می‌گیرد.
+
+یا از طریق ترمینال با یک دستور اجرا کنید:
+
+```powershell
+# ویندوز (PowerShell)
+irm https://raw.githubusercontent.com/gm0682020-hue/subflow-cf/main/scripts/install-cf.ps1 | iex
+```
+
+```bash
+# لینوکس / مک
+curl -fsSL https://raw.githubusercontent.com/gm0682020-hue/subflow-cf/main/scripts/install-cf.sh | bash
+```
+
+---
+
 ## راه‌اندازی محلی
 
 پیش‌نیازها: **Node.js `>= 22.0.0`** و **npm `>= 10`** (به همراه حساب کلادفلر و توکن ربات تلگرام از [`@BotFather`](https://t.me/BotFather)).
