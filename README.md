@@ -133,6 +133,7 @@ Set `MINIAPP_DOMAIN`, `PANEL_DOMAIN`, and `PUBLIC_URL` on the backend Worker whe
 | [`README.fa.md`](./README.fa.md) | Persian | Complete Persian project overview, architecture, and deployment guide |
 | [`docs/CLOUDFLARE.md`](./docs/CLOUDFLARE.md) ([فارسی](./docs/fa/CLOUDFLARE.fa.md)) | EN / FA | Durable Object SQLite adapter, R2 mirroring, Alarms/Cron, Free vs. Paid quotas |
 | [`docs/DEPLOY.md`](./docs/DEPLOY.md) ([فارسی](./docs/fa/DEPLOY.fa.md)) | EN / FA | Production Wrangler deploy, Pages Service Bindings, Custom Domains, GitHub CI/CD |
+| [`docs/MIGRATION.md`](./docs/MIGRATION.md) ([فارسی](./docs/fa/MIGRATION.fa.md)) | EN / FA | Continuous VPS ↔ Cloudflare database translator, receipt migration & live HTTP bridge |
 | [`docs/ADMIN_GUIDE.md`](./docs/ADMIN_GUIDE.md) ([فارسی](./docs/fa/ADMIN_GUIDE.fa.md)) | EN / FA | Admin control panel, P&L ledger, multi-panel setup, `/admin`, `.subflow.json.gz` backups |
 | [`SECURITY.md`](./SECURITY.md) ([فارسی](./docs/fa/SECURITY.fa.md)) | EN / FA | Security boundaries, PBKDF2/scrypt, TOTP, CSP hashes, SSRF & setup lockdown |
 | [`CHANGELOG.md`](./CHANGELOG.md) ([فارسی](./docs/fa/CHANGELOG.fa.md)) | EN / FA | Version history and Cloudflare migration changelog |

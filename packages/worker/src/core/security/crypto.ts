@@ -6,6 +6,16 @@ export function hashPassword(password: string): string {
   return `pbkdf2$100000$${salt}$${derived}`;
 }
 
+/**
+ * Generates an scrypt hash in upstream VPS format (`<saltHex>:<scryptHex>`).
+ * Verified natively by both subflow-cf and upstream subflow-public (VPS) builds.
+ */
+export function hashPasswordPortableScrypt(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex');
+  return `${salt}:${derived}`;
+}
+
 export function verifyPassword(password: string, storedHash: string): boolean {
   if (storedHash.startsWith('pbkdf2$')) {
     const parts = storedHash.split('$');

@@ -121,6 +121,7 @@ npm run deploy:admin-pages
 | :--- | :--- | :--- |
 | [`docs/CLOUDFLARE.md`](./docs/CLOUDFLARE.md) \| [**فارسی**](./docs/fa/CLOUDFLARE.fa.md) | EN / FA | معماری دقیق Durable Object SQLite، بکاپ `.subflow.json.gz`، R2، Cron/Alarms و سهمیهٔ پلن رایگان/پولی |
 | [`docs/DEPLOY.md`](./docs/DEPLOY.md) \| [**فارسی**](./docs/fa/DEPLOY.fa.md) | EN / FA | راهنمای کامل استقرار دستی و اتوماتیک GitHub Actions CI/CD، Pages Service Binding، دامنه اختصاصی و وب‌هوک |
+| [`docs/MIGRATION.md`](./docs/MIGRATION.md) \| [**فارسی**](./docs/fa/MIGRATION.fa.md) | EN / FA | لایهٔ ترجمه و تبدیل دوطرفهٔ دیتابیس (`VPS ⇄ Cloudflare`)، استخراج/تزریق رسیدها و پل زندهٔ HTTP |
 | [`docs/ADMIN_GUIDE.md`](./docs/ADMIN_GUIDE.md) \| [**فارسی**](./docs/fa/ADMIN_GUIDE.fa.md) | EN / FA | راهنمای بخش‌های پنل مدیریت، گزارش سود و زیان، چرخش کارت، مدیریت پنل‌ها و دستورات `/admin` |
 | [`SECURITY.md`](./SECURITY.md) \| [**فارسی**](./docs/fa/SECURITY.fa.md) | EN / FA | سیاست امنیتی، رمزنگاری، احراز هویت دو مرحله‌ای، قفل `/setup` و حفاظت در برابر SSRF |
 | [`CHANGELOG.md`](./CHANGELOG.md) \| [**فارسی**](./docs/fa/CHANGELOG.fa.md) | EN / FA | تاریخچهٔ تغییرات و نسخه‌های منتشرشده |

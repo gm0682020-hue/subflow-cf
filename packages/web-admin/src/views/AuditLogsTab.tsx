@@ -3,6 +3,7 @@ import {
   adminApi,
   type AdminUiCopy,
   type BackupDiagnosticsPayload,
+  type CompatStatusPayload,
   type DatabaseAnalyticsPayload,
   type SystemLogEntry,
 } from '../api/client.js';
@@ -66,6 +67,9 @@ export function AuditLogsTab(props: {
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const [uploadInputKey, setUploadInputKey] = useState(0);
+  const [compatStatus, setCompatStatus] = useState<CompatStatusPayload | null>(null);
+  const [compatPass, setCompatPass] = useState('');
+  const [compatBusy, setCompatBusy] = useState(false);
   const sysSlice = showAllSys ? props.systemLogs : props.systemLogs.slice(0, 30);
   const auditSlice = showAllAudit ? props.auditLogs : props.auditLogs.slice(0, 30);
 
@@ -74,6 +78,36 @@ export function AuditLogsTab(props: {
       setSubtab(props.initialSubtab);
     }
   }, [props.initialSubtab]);
+
+  const reloadCompatStatus = async () => {
+    try {
+      const res = await adminApi.getCompatStatus();
+      setCompatStatus(res.compat);
+    } catch {
+      // Optional diagnostic fetch
+    }
+  };
+
+  useEffect(() => {
+    if (subtab === 'database') {
+      void reloadCompatStatus();
+    }
+  }, [subtab]);
+
+  const handleRehashPortable = async () => {
+    if (!compatPass) return;
+    setCompatBusy(true);
+    try {
+      await adminApi.rehashPortablePassword(compatPass);
+      setCompatPass('');
+      props.setFeedback(uiCopy.metrics.compatRehashDone);
+      await reloadCompatStatus();
+    } catch (err) {
+      props.setFeedback(err instanceof Error ? err.message : 'Error', true);
+    } finally {
+      setCompatBusy(false);
+    }
+  };
 
   const handleRunBackup = async (mode: 'verify' | 'archive') => {
     setBackupBusy(true);
@@ -104,6 +138,7 @@ export function AuditLogsTab(props: {
     }
     try {
       await props.onReloadDatabase();
+      await reloadCompatStatus();
     } catch {
       window.location.reload();
     }
@@ -590,6 +625,103 @@ export function AuditLogsTab(props: {
                 ) : (
                   <div class="empty-box">{uiCopy.metrics.emptyBackups}</div>
                 )}
+
+                <div class="card stack-sm">
+                  <div class="row-between">
+                    <div class="stack-xs">
+                      <strong>{uiCopy.metrics.compatTitle}</strong>
+                      <p class="muted">{uiCopy.metrics.compatDesc}</p>
+                    </div>
+                    <div class="row-wrap">
+                      {compatStatus && (
+                        <span class={`badge ${compatStatus.portableReady ? '' : 'muted'}`}>
+                          {compatStatus.portableReady
+                            ? uiCopy.metrics.compatReadyBadge
+                            : uiCopy.metrics.compatWarnBadge}
+                        </span>
+                      )}
+                      <a
+                        class="btn btn-sm btn-primary"
+                        href="/api/admin/system/compat/export-portable"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {uiCopy.metrics.compatExportBtn}
+                      </a>
+                    </div>
+                  </div>
+
+                  {compatStatus && (
+                    <div class="kpi-strip">
+                      <div class="kpi">
+                        <span class="muted">{uiCopy.metrics.compatReceiptsLabel}</span>
+                        <strong>
+                          {fmtNum(compatStatus.receipts.storedInSqliteBlobs, loc)} /{' '}
+                          {fmtNum(compatStatus.receipts.totalWithImage, loc)}
+                        </strong>
+                      </div>
+                      <div class="kpi">
+                        <span class="muted">{uiCopy.metrics.compatAdminsLabel}</span>
+                        <strong>
+                          {fmtNum(compatStatus.adminAuth.scryptCompatibleCount, loc)} /{' '}
+                          {fmtNum(compatStatus.adminAuth.totalAdmins, loc)} scrypt
+                        </strong>
+                      </div>
+                      <div class="kpi">
+                        <span class="muted">{uiCopy.metrics.compatPanelsLabel}</span>
+                        <strong>
+                          {fmtNum(compatStatus.panels.totalPanels, loc)}{' '}
+                          {compatStatus.panels.undecryptableKeys.length === 0 &&
+                          compatStatus.panels.loopbackOrPrivateUrls.length === 0
+                            ? '✓'
+                            : '!'}
+                        </strong>
+                      </div>
+                    </div>
+                  )}
+
+                  {compatStatus && compatStatus.warnings.length > 0 && (
+                    <div class="stack-xs">
+                      {compatStatus.warnings.map((w, idx) => (
+                        <div key={idx} class="alert-banner">
+                          <span class="mono">{w}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div class="stack-xs">
+                    <strong>{uiCopy.metrics.compatPasswordTitle}</strong>
+                    <span class="muted">{uiCopy.metrics.compatPasswordDesc}</span>
+                    <div class="row-wrap">
+                      <input
+                        type="password"
+                        value={compatPass}
+                        disabled={compatBusy}
+                        placeholder={uiCopy.metrics.compatPasswordPlaceholder}
+                        onInput={(e) => setCompatPass(e.currentTarget.value)}
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        disabled={compatBusy || !compatPass}
+                        onClick={() => void handleRehashPortable()}
+                      >
+                        {uiCopy.metrics.compatRehashBtn}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="stack-xs">
+                    <strong>{uiCopy.metrics.compatCliHintTitle}</strong>
+                    <div class="ltr-code mono">
+                      npm run db:convert -- vps-to-cf ./app.db --receipts-dir ./receipts -o ./backup.subflow.json.gz
+                    </div>
+                    <div class="ltr-code mono">
+                      npm run db:convert -- cf-to-vps ./backup.subflow.json.gz -o ./app.db --out-receipts-dir ./receipts
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
           </div>

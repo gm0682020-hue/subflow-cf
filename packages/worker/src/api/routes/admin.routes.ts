@@ -20,6 +20,7 @@ import {
 } from '../../services/panel.service.js';
 import { executePanelEndpointSchema } from '../../providers/custom-http/schemas.js';
 import { SanaeiAdapter } from '../../providers/sanaei/adapter.js';
+import { AuthError } from '../../services/auth.service.js';
 import {
   BackupRestoreError,
   BackupRestoreService,
@@ -2940,6 +2941,62 @@ export function createAdminRoutes(
     } catch (err) {
       if (err instanceof BackupRestoreError) {
         return c.json({ error: { code: err.code, message: err.message } }, err.statusCode);
+      }
+      throw err;
+    }
+  });
+
+  // VPS <-> Cloudflare compatibility inspection & portable snapshot endpoints
+  router.get('/system/compat/status', (c) => {
+    if (!deps.compatService) {
+      return c.json({ error: { code: 'UNAVAILABLE', message: 'سرویس سازگاری فعال نیست.' } }, 404);
+    }
+    return c.json({ compat: deps.compatService.getCompatibilityStatus() });
+  });
+
+  router.get('/system/compat/export-portable', async (c) => {
+    if (!deps.compatService) {
+      return c.json({ error: { code: 'UNAVAILABLE', message: 'سرویس سازگاری فعال نیست.' } }, 404);
+    }
+    const { meta, gzipBytes } = await deps.compatService.exportPortableArchive();
+    deps.auditService.record({
+      adminUserId: c.get('admin').id,
+      action: 'system.compat_export_portable',
+      targetType: 'database',
+      targetId: meta.id,
+      ...extractReqMeta(c, trustProxy),
+      payload: { sizeBytes: meta.sizeBytes, totalRows: meta.totalRows, sha256: meta.sha256 },
+    });
+    return new Response(new Uint8Array(gzipBytes), {
+      headers: {
+        'Content-Type': 'application/gzip',
+        'Content-Disposition': `attachment; filename="${meta.filename}"`,
+      },
+    });
+  });
+
+  router.post('/system/compat/rehash-portable', async (c) => {
+    const parsed = z
+      .object({ currentPassword: z.string().min(1).max(256) })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) {
+      return c.json(
+        { error: { code: 'INVALID_INPUT', message: 'لطفاً رمز عبور فعلی را وارد کنید.' } },
+        400,
+      );
+    }
+    const meta = extractReqMeta(c, trustProxy);
+    const admin = c.get('admin');
+    try {
+      const res = deps.authService.convertPasswordToPortableScrypt(
+        admin.id,
+        parsed.data.currentPassword,
+        meta,
+      );
+      return c.json({ ok: true, format: res.format });
+    } catch (err) {
+      if (err instanceof AuthError) {
+        return c.json({ error: { code: err.code, message: err.message } }, 400);
       }
       throw err;
     }

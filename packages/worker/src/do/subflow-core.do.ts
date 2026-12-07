@@ -36,6 +36,7 @@ import { CampaignService } from '../services/campaign.service.js';
 import { CardPoolService } from '../services/card-pool.service.js';
 import { CatalogService } from '../services/catalog.service.js';
 import { ChannelService } from '../services/channel.service.js';
+import { CompatService } from '../services/compat.service.js';
 import { CopyService } from '../services/copy.service.js';
 import { GuideService } from '../services/guide.service.js';
 import { MetricsService } from '../services/metrics.service.js';
@@ -357,6 +358,14 @@ export class SubFlowCoreDO extends DurableObject<Env> {
       this.ctx.storage,
       r2Bucket,
     );
+    const compatService = new CompatService(
+      this.sqlite,
+      this.db,
+      this.ctx.storage,
+      receiptStorage,
+      envCfg.APP_ENCRYPTION_KEY,
+      r2Bucket,
+    );
 
     const services: AppServices = {
       sqlite: this.sqlite,
@@ -366,6 +375,7 @@ export class SubFlowCoreDO extends DurableObject<Env> {
       authService,
       auditService,
       backupRestoreService,
+      compatService,
       settingsService,
       channelService,
       cardPoolService,

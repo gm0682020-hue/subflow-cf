@@ -5,6 +5,18 @@
 All notable changes to SubFlow Cloudflare Edition are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.1.1-cf.2] - 2026-12-07
+
+### Added
+- **Bidirectional VPS ↔ Cloudflare Compatibility & Translation Layer (`@subflow/compat`):**
+  - Added `@subflow/compat` (`npm run db:convert`, `npm run db:inspect`) converting seamlessly in both directions between VPS SQLite `.db` / `.db.gz` + `RECEIPTS_DIR` files and Cloudflare DO SQLite `.subflow.json.gz` snapshots.
+  - Supports hybrid `node:sqlite` (with WAL sidecar checkpointing) + zero-native `sql.js` WebAssembly fallback, automatic Drizzle `0000`–`0013` schema alignment, `sqlite_sequence` preservation, receipt magic-byte validation/extraction, AES-256-GCM key rotation (`--from-key`/`--to-key`), panel URL rewriting (`--panel-url-map`), and live HTTPS `bridge` migration.
+- **Runtime Portability Controls & API (`@subflow/worker` & `@subflow/web-admin`):**
+  - Added `GET /api/admin/system/compat/status`, `GET /api/admin/system/compat/export-portable`, and `POST /api/admin/system/compat/rehash-portable` (`scrypt` dual-compatible admin re-hashing) plus live Portability card in Web Admin.
+
+### Fixed
+- **Backup & Restore Schema Completeness:** Corrected `BACKUP_TABLE_ORDER` and restore counts to export/restore real `provider_instances` and `campaigns` tables accurately, preserve `sqlite_sequence` autoincrement counters, mirror restored `receipt_blobs` to R2 when configured, and return structured `VPS_SQLITE_CONVERSION_REQUIRED` guidance when raw `.db` files are uploaded directly.
+
 ## [1.1.1-cf.1] - 2026-12-07
 
 ### Added
