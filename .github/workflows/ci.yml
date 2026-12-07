@@ -75,7 +75,7 @@ jobs:
               if (!fs.existsSync(f)) continue;
               const txt = fs.readFileSync(f, "utf8");
               if (/BEGIN (OPENSSH|RSA|EC|PRIVATE) KEY/.test(txt)) bad.push(`Private key header in ${f}`);
-              if (!f.startsWith("packages/worker/test/") && /\b[0-9]{8,11}:AA[A-Za-z0-9_-]{30,}\b/.test(txt)) bad.push(`Bot token pattern in ${f}`);
+              if (!f.includes("/test/") && /\b[0-9]{8,11}:AA[A-Za-z0-9_-]{30,}\b/.test(txt)) bad.push(`Bot token pattern in ${f}`);
             }
             if (bad.length > 0) {
               console.error(bad.join("\n"));

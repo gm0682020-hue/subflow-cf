@@ -46,6 +46,22 @@ Edge-native rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-publ
 
 ## Quick Start
 
+### One-Click Automated Installer (Recommended)
+
+Download the standalone installer executable for your OS from the [**Latest GitHub Release**](https://github.com/gm0682020-hue/subflow-cf/releases/latest) (`subflow-cf-installer-windows-x64.exe`, `subflow-cf-installer-linux-x64`, or `subflow-cf-installer-macos-arm64`) — it signs in via Wrangler CLI, verifies your Telegram Bot Token, builds everything, creates optional R2 / Cloudflare Pages projects, generates and uploads all cryptographic secrets (`wrangler secret bulk`), registers your Telegram webhook, and verifies the live endpoints automatically.
+
+Or run directly with one command:
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/gm0682020-hue/subflow-cf/main/scripts/install-cf.ps1 | iex
+```
+
+```bash
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/gm0682020-hue/subflow-cf/main/scripts/install-cf.sh | bash
+```
+
 ### Prerequisites
 
 - **Node.js `>= 22.0.0`** and **npm `>= 10`**

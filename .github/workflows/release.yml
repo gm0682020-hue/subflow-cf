@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and publish (e.g. v1.1.1-cf.1)
+        description: Existing tag to build and publish (e.g. v1.1.1-cf.2)
         required: true
         type: string
 
@@ -15,8 +15,54 @@ permissions:
   contents: write
 
 jobs:
+  build-installers:
+    name: Build Standalone Installer (${{ matrix.os }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: subflow-cf-installer-windows-x64.exe
+          - os: ubuntu-latest
+            artifact: subflow-cf-installer-linux-x64
+          - os: macos-latest
+            artifact: subflow-cf-installer-macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository at tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies & build SEA binary
+        run: |
+          npm ci
+          npm run build:installer-bin
+
+      - name: Smoke-test standalone executable
+        shell: bash
+        run: |
+          ./packages/installer/dist-bin/${{ matrix.artifact }} --help
+          ./packages/installer/dist-bin/${{ matrix.artifact }} --version
+
+      - name: Upload standalone executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.os }}
+          path: packages/installer/dist-bin/${{ matrix.artifact }}
+          if-no-files-found: error
+
   release:
-    name: Build, Verify & Publish Release
+    name: Verify, Package & Publish Release
+    needs: [build-installers]
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -53,15 +99,28 @@ jobs:
           npm run scan
           npm test
 
-      - name: Build clean release tarball & checksums
+      - name: Collect release binaries, wrappers & clean source tarball
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           VERSION="${{ steps.meta.outputs.version }}"
           ARCHIVE="subflow-cf-${VERSION}.tar.gz"
           mkdir -p release-assets
           git archive --format=tar.gz --prefix="subflow-cf-${VERSION}/" "$TAG" > "release-assets/${ARCHIVE}"
-          (cd release-assets && sha256sum "${ARCHIVE}" > SHA256SUMS.txt)
-          cat release-assets/SHA256SUMS.txt
+          cp scripts/install-cf.ps1 release-assets/install-cf.ps1
+          cp scripts/install-cf.sh release-assets/install-cf.sh
+
+      - name: Download standalone installer executables
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Extract changelog release notes
         run: |
@@ -78,11 +137,11 @@ jobs:
             echo ""
             echo "---"
             echo ""
-            echo "### Quick Verification & Cloudflare Deploy"
-            echo '```bash'
-            echo "npm ci && npm run build && npm run scan && npm test"
-            echo "npm run deploy:worker"
-            echo '```'
+            echo "### One-Click Automated Cloudflare Installer"
+            echo "- **Windows Executable:** Download \`subflow-cf-installer-windows-x64.exe\` below and run it."
+            echo "- **Linux Binary:** Download \`subflow-cf-installer-linux-x64\`, run \`chmod +x subflow-cf-installer-linux-x64 && ./subflow-cf-installer-linux-x64\`."
+            echo "- **macOS Binary:** Download \`subflow-cf-installer-macos-arm64\`, run \`chmod +x subflow-cf-installer-macos-arm64 && ./subflow-cf-installer-macos-arm64\`."
+            echo "- **PowerShell / Bash One-Liner:** Use \`install-cf.ps1\` or \`install-cf.sh\`."
           } >> release-notes.md
 
       - name: Publish GitHub Release

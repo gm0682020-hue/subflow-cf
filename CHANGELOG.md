@@ -8,6 +8,10 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [1.1.1-cf.2] - 2026-12-07
 
 ### Added
+- **One-Click Cross-Platform Automated Installer (`@subflow/installer`):**
+  - Added `@subflow/installer` (`npm run install:cf`) and standalone Single Executable Application builder (`npm run build:installer-bin` generating Windows `.exe`, Linux, and macOS executables + [`scripts/install-cf.ps1`](./scripts/install-cf.ps1) / [`scripts/install-cf.sh`](./scripts/install-cf.sh)).
+  - Automates Node/Git preflight & clone, Cloudflare `wrangler login` / `whoami`, Telegram Bot `getMe` validation, optional R2 bucket & Cloudflare Pages project provisioning, dynamic `.wrangler.installer.jsonc` deployment, 256-bit secret generation & `wrangler secret bulk` push, Telegram `setWebhook` registration + verification, live HTTP probes, and optional VPS `.db` auto-import via `@subflow/compat`.
+  - Updated [`release.yml`](./.github/workflows/release.yml) to compile and attach cross-platform executables (`subflow-cf-installer-windows-x64.exe`, `subflow-cf-installer-linux-x64`, `subflow-cf-installer-macos-arm64`) on tagged releases.
 - **Bidirectional VPS ↔ Cloudflare Compatibility & Translation Layer (`@subflow/compat`):**
   - Added `@subflow/compat` (`npm run db:convert`, `npm run db:inspect`) converting seamlessly in both directions between VPS SQLite `.db` / `.db.gz` + `RECEIPTS_DIR` files and Cloudflare DO SQLite `.subflow.json.gz` snapshots.
   - Supports hybrid `node:sqlite` (with WAL sidecar checkpointing) + zero-native `sql.js` WebAssembly fallback, automatic Drizzle `0000`–`0013` schema alignment, `sqlite_sequence` preservation, receipt magic-byte validation/extraction, AES-256-GCM key rotation (`--from-key`/`--to-key`), panel URL rewriting (`--panel-url-map`), and live HTTPS `bridge` migration.
