@@ -10,6 +10,7 @@ import type { BackupRestoreService } from '../services/backup-restore.service.js
 import type { CardPoolService } from '../services/card-pool.service.js';
 import type { CatalogService } from '../services/catalog.service.js';
 import type { ChannelService } from '../services/channel.service.js';
+import type { CompatService } from '../services/compat.service.js';
 import type { GuideService } from '../services/guide.service.js';
 import type { MetricsService } from '../services/metrics.service.js';
 import type { MonitoringService } from '../services/monitoring.service.js';
@@ -40,6 +41,7 @@ export interface AppServices {
   authService: AuthService;
   auditService: AuditService;
   backupRestoreService?: BackupRestoreService;
+  compatService?: CompatService;
   settingsService: SettingsService;
   channelService: ChannelService;
   cardPoolService?: CardPoolService;

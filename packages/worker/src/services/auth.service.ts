@@ -6,6 +6,7 @@ import {
   decryptAtRest,
   encryptAtRest,
   hashPassword,
+  hashPasswordPortableScrypt,
   randomHexToken,
   sha256Hex,
   timingSafeEqualsUtf8,
@@ -967,5 +968,43 @@ export class AuthService {
         createdAt: Date.now(),
       })
       .run();
+  }
+
+  /**
+   * Re-hashes the current admin's password into dual-compatible VPS scrypt format
+   * (`<saltHex>:<scryptHex>`) so switching back to VPS preserves the same login credentials.
+   */
+  convertPasswordToPortableScrypt(
+    adminUserId: number,
+    currentPassword: string,
+    meta: { ipAddress?: string; userAgent?: string } = {},
+  ): { format: 'scrypt' } {
+    const admin = this.db.select().from(adminUsers).where(eq(adminUsers.id, adminUserId)).get();
+    if (!admin || !this.verifyPassword(currentPassword, admin.passwordHash)) {
+      throw new AuthError('رمز عبور فعلی اشتباه است.', 'INVALID_CREDENTIALS');
+    }
+
+    const portableHash = hashPasswordPortableScrypt(currentPassword);
+    this.db
+      .update(adminUsers)
+      .set({ passwordHash: portableHash })
+      .where(eq(adminUsers.id, adminUserId))
+      .run();
+
+    this.db
+      .insert(auditLogs)
+      .values({
+        adminUserId,
+        action: 'admin.password_portable_rehash',
+        targetType: 'admin_user',
+        targetId: String(adminUserId),
+        ipAddress: meta.ipAddress ?? null,
+        userAgent: meta.userAgent ?? null,
+        payloadJson: JSON.stringify({ format: 'scrypt' }),
+        createdAt: Date.now(),
+      })
+      .run();
+
+    return { format: 'scrypt' };
   }
 }

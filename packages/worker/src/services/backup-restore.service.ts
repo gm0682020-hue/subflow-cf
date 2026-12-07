@@ -75,7 +75,7 @@ export class BackupRestoreService {
       orders: this.countTable('orders'),
       subscriptions: this.countTable('subscriptions'),
       products: this.countTable('products'),
-      panels: this.countTable('panels'),
+      panels: this.countTable('provider_instances'),
       transactions: this.countTable('wallet_transactions'),
       userMessages: this.countTable('user_messages'),
     };
@@ -140,11 +140,9 @@ export class BackupRestoreService {
       try {
         preview = await this.cfBackup.stageRestore(rawBytes, sourceName);
       } catch (err) {
-        throw new BackupRestoreError(
-          'INVALID_BACKUP',
-          err instanceof Error ? err.message : 'فایل بکاپ نامعتبر است.',
-          400,
-        );
+        const msg = err instanceof Error ? err.message : 'فایل بکاپ نامعتبر است.';
+        const code = msg.includes('subflow-compat') ? 'VPS_SQLITE_CONVERSION_REQUIRED' : 'INVALID_BACKUP';
+        throw new BackupRestoreError(code, msg, 400);
       }
       const committed = await this.cfBackup.commitRestore(preview.token);
       const migrationsAfter = this.countMigrations();

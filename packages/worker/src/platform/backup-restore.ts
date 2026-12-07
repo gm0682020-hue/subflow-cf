@@ -5,15 +5,16 @@ import { backupSnapshots } from '../db/cloudflare-schema.js';
 import type { AppDatabase, SqliteClient } from '../db/durable-sqlite-adapter.js';
 
 /**
- * Ordered parent-before-child so foreign-key integrity passes during full atomic restore.
+ * Canonical parent-before-child table ordering shared across VPS (0000-0013) and
+ * Cloudflare DO SQLite (0000-0014) so foreign-key integrity passes during atomic restores.
  */
-export const BACKUP_TABLE_ORDER = [
+export const CORE_SHARED_TABLES = [
   'users',
   'admin_users',
   'admin_sessions',
   'admin_login_attempts',
   'settings',
-  'panels',
+  'provider_instances',
   'products',
   'product_variants',
   'bank_cards',
@@ -28,12 +29,15 @@ export const BACKUP_TABLE_ORDER = [
   'health_snapshots',
   'system_incidents',
   'telegram_admins',
+  'system_logs',
   'promo_codes',
   'promo_redemptions',
-  'broadcast_campaigns',
-  'assurance_tasks',
-  'system_logs',
+  'campaigns',
   'user_messages',
+] as const;
+
+export const BACKUP_TABLE_ORDER = [
+  ...CORE_SHARED_TABLES,
   'receipt_blobs',
 ] as const;
 
@@ -57,8 +61,18 @@ export interface BackupMetaSummary {
 export interface BackupEnvelope {
   format: typeof BACKUP_FORMAT;
   schemaVersion: string;
+  architecture?: 'cloudflare-do-sqlite' | 'vps-sqlite' | 'portable';
   createdAt: number;
+  sequences?: Record<string, number>;
   tables: Record<string, Record<string, unknown>[]>;
+  compat?: {
+    sourceApp?: string;
+    sourceFormat?: string;
+    receiptBlobCount?: number;
+    missingReceiptKeys?: string[];
+    pbkdf2AdminUsernames?: string[];
+    reencrypted?: boolean;
+  };
 }
 
 export interface StagedRestorePreview {
@@ -140,12 +154,50 @@ export class CloudflareBackupService {
         totalRows += rows.length;
       }
 
+      const sequences: Record<string, number> = {};
+      if (existingTables.has('sqlite_sequence')) {
+        const seqRows = this.sqlite
+          .prepare('SELECT name, seq FROM sqlite_sequence')
+          .all<{ name: string; seq: number }>();
+        for (const s of seqRows) {
+          if (SQLITE_NAME_SAFE.test(s.name)) {
+            sequences[s.name] = Number(s.seq ?? 0);
+          }
+        }
+      }
+
+      const missingReceiptKeys: string[] = [];
+      const blobKeys = new Set(
+        (tables.receipt_blobs ?? [])
+          .map((b) => (typeof b.file_key === 'string' ? b.file_key : ''))
+          .filter(Boolean)
+      );
+      for (const r of tables.receipts ?? []) {
+        const key = typeof r.image_path === 'string' ? r.image_path.trim() : '';
+        if (key && !blobKeys.has(key)) {
+          missingReceiptKeys.push(key);
+        }
+      }
+
+      const pbkdf2AdminUsernames = (tables.admin_users ?? [])
+        .filter((a) => typeof a.password_hash === 'string' && a.password_hash.startsWith('pbkdf2$'))
+        .map((a) => String(a.username ?? ''));
+
       return {
         envelope: {
           format: BACKUP_FORMAT,
           schemaVersion: '0014',
+          architecture: 'cloudflare-do-sqlite',
           createdAt: Date.now(),
+          sequences,
           tables,
+          compat: {
+            sourceApp: 'subflow-cf',
+            sourceFormat: BACKUP_FORMAT,
+            receiptBlobCount: blobKeys.size,
+            missingReceiptKeys,
+            pbkdf2AdminUsernames,
+          },
         },
         totalRows,
       };
@@ -219,6 +271,67 @@ export class CloudflareBackupService {
     return { meta, gzipBytes };
   }
 
+  /**
+   * Builds an in-memory portable .subflow.json.gz snapshot without mutating backup_snapshots.
+   * Accepts an optional async callback to hydrate missing receipt_blobs (e.g. R2-only blobs).
+   */
+  async buildPortableArchive(
+    hydrateMissingBlob?: (fileKey: string) => Promise<{ bytes: Uint8Array; mime: string } | null>,
+  ): Promise<{ meta: BackupMetaSummary; gzipBytes: Buffer; envelope: BackupEnvelope }> {
+    const { envelope, totalRows: initialRows } = this.exportJsonEnvelope();
+    envelope.architecture = 'portable';
+    let extraRows = 0;
+
+    if (hydrateMissingBlob && envelope.compat && (envelope.compat.missingReceiptKeys?.length ?? 0) > 0) {
+      const existingBlobs = envelope.tables.receipt_blobs ?? [];
+      const stillMissing: string[] = [];
+      for (const fileKey of envelope.compat.missingReceiptKeys ?? []) {
+        const fetched = await hydrateMissingBlob(fileKey).catch(() => null);
+        if (fetched && fetched.bytes.byteLength > 0) {
+          const sha = crypto.createHash('sha256').update(fetched.bytes).digest('hex');
+          existingBlobs.push({
+            file_key: fileKey,
+            mime: fetched.mime,
+            size_bytes: fetched.bytes.byteLength,
+            sha256: sha,
+            data: serializeValueForJson(fetched.bytes),
+            created_at: Date.now(),
+          });
+          extraRows++;
+        } else {
+          stillMissing.push(fileKey);
+        }
+      }
+      envelope.tables.receipt_blobs = existingBlobs;
+      envelope.compat.missingReceiptKeys = stillMissing;
+      envelope.compat.receiptBlobCount = existingBlobs.length;
+    }
+
+    const totalRows = initialRows + extraRows;
+    const jsonStr = JSON.stringify(envelope);
+    const gzipBytes = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+    const sha256 = crypto.createHash('sha256').update(gzipBytes).digest('hex');
+    const now = envelope.createdAt;
+    const id = `portable-${now}-${sha256.slice(0, 8)}`;
+    const filename = `subflow-portable-${new Date(now).toISOString().replace(/[:.]/g, '-')}.subflow.json.gz`;
+
+    return {
+      meta: {
+        id,
+        filename,
+        format: BACKUP_FORMAT,
+        sizeBytes: gzipBytes.byteLength,
+        sha256,
+        tablesCount: Object.keys(envelope.tables).length,
+        totalRows,
+        createdAt: now,
+        note: 'portable',
+      },
+      gzipBytes,
+      envelope,
+    };
+  }
+
   getLatestSnapshotBytes(id?: string): { meta: BackupMetaSummary; gzipBytes: Uint8Array } | null {
     const row = id
       ? this.db.select().from(backupSnapshots).where(eq(backupSnapshots.id, id)).get()
@@ -284,11 +397,11 @@ export class CloudflareBackupService {
       throw new Error('اندازه فایل بکاپ نامعتبر یا بیش از حد مجاز است.');
     }
 
-    // Detect legacy raw SQLite file magic ("SQLite format 3\0")
+    // Detect raw SQLite file magic ("SQLite format 3\0") from VPS exports
     const headerAscii = Buffer.from(rawBytes.subarray(0, 16)).toString('ascii');
     if (headerAscii.startsWith('SQLite format 3')) {
       throw new Error(
-        'در محیط Cloudflare Worker بازیابی مستقیم فایل باینری SQLite پشتیبانی نمی‌شود؛ لطفاً خروجی .subflow.json.gz تهیه و بازیابی کنید.'
+        'فایل باینری SQLite (.db) مستقیماً قابل ایمپورت در Durable Object نیست؛ ابتدا با دستور `npx subflow-compat vps-to-cf <backup.db> -o backup.subflow.json.gz` (یا پل انتقال live) آن را به فرمت .subflow.json.gz تبدیل و سپس آپلود کنید.'
       );
     }
 
@@ -296,8 +409,17 @@ export class CloudflareBackupService {
     const isGzip = rawBytes.length >= 2 && rawBytes[0] === 0x1f && rawBytes[1] === 0x8b;
     try {
       const decoded = isGzip ? zlib.gunzipSync(rawBytes) : Buffer.from(rawBytes);
+      const decodedHeader = decoded.subarray(0, 16).toString('ascii');
+      if (decodedHeader.startsWith('SQLite format 3')) {
+        throw new Error('SQLITE_GZIP_DETECTED');
+      }
       text = decoded.toString('utf8');
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.message === 'SQLITE_GZIP_DETECTED') {
+        throw new Error(
+          'فایل .db.gz مربوط به دیتابیس باینری VPS است؛ ابتدا با دستور `npx subflow-compat vps-to-cf <backup.db.gz> -o backup.subflow.json.gz` آن را به .subflow.json.gz تبدیل کنید.'
+        );
+      }
       throw new Error('فایل بکاپ معتبر نیست یا قابل بازگشایی (gunzip) نبود.');
     }
 
@@ -403,9 +525,11 @@ export class CloudflareBackupService {
       try {
         for (const tableName of [...BACKUP_TABLE_ORDER].reverse()) {
           if (!existingTables.has(tableName) || !SQLITE_NAME_SAFE.test(tableName)) continue;
-          if (!Array.isArray(envelope.tables[tableName])) continue;
+          if (!Array.isArray(envelope.tables[tableName]) && tableName !== 'receipt_blobs') continue;
           this.sqlite.exec(`DELETE FROM "${tableName}"`);
         }
+
+        const insertedMaxIdByTable: Record<string, number> = {};
 
         for (const tableName of BACKUP_TABLE_ORDER) {
           if (!existingTables.has(tableName) || !SQLITE_NAME_SAFE.test(tableName)) continue;
@@ -429,6 +553,10 @@ export class CloudflareBackupService {
             );
             if (cols.length === 0) continue;
 
+            if (typeof row.id === 'number' && Number.isFinite(row.id)) {
+              insertedMaxIdByTable[tableName] = Math.max(insertedMaxIdByTable[tableName] ?? 0, row.id);
+            }
+
             const placeholders = cols.map(() => '?').join(', ');
             const colSql = cols.map((c) => `"${c}"`).join(', ');
             const vals = cols.map((c) => hydrateValueFromJson(row[c]));
@@ -436,6 +564,27 @@ export class CloudflareBackupService {
               .prepare(`INSERT INTO "${tableName}" (${colSql}) VALUES (${placeholders})`)
               .run(...vals);
             restoredRows++;
+          }
+        }
+
+        // Preserve autoincrement sequences cleanly across VPS <-> CF restores
+        if (existingTables.has('sqlite_sequence')) {
+          const mergedSeq: Record<string, number> = { ...insertedMaxIdByTable };
+          if (envelope.sequences && typeof envelope.sequences === 'object') {
+            for (const [tbl, seq] of Object.entries(envelope.sequences)) {
+              if (!SQLITE_NAME_SAFE.test(tbl) || typeof seq !== 'number' || !Number.isFinite(seq)) continue;
+              mergedSeq[tbl] = Math.max(mergedSeq[tbl] ?? 0, Math.floor(seq));
+            }
+          }
+          for (const [tbl, seq] of Object.entries(mergedSeq)) {
+            const existsRow = this.sqlite
+              .prepare('SELECT seq FROM sqlite_sequence WHERE name = ?')
+              .get<{ seq: number }>(tbl);
+            if (existsRow) {
+              this.sqlite
+                .prepare('UPDATE sqlite_sequence SET seq = ? WHERE name = ?')
+                .run(seq, tbl);
+            }
           }
         }
       } finally {
@@ -455,6 +604,22 @@ export class CloudflareBackupService {
         }
       }
     });
+
+    if (this.bucket && Array.isArray(envelope.tables.receipt_blobs)) {
+      for (const blobRow of envelope.tables.receipt_blobs) {
+        const key = typeof blobRow.file_key === 'string' ? blobRow.file_key : '';
+        const mime = typeof blobRow.mime === 'string' ? blobRow.mime : 'image/jpeg';
+        const sha = typeof blobRow.sha256 === 'string' ? blobRow.sha256 : '';
+        const hydrated = hydrateValueFromJson(blobRow.data);
+        if (!key || !(hydrated instanceof Uint8Array)) continue;
+        await this.bucket
+          .put(`receipts/${key}`, new Uint8Array(hydrated), {
+            httpMetadata: { contentType: mime },
+            customMetadata: sha ? { sha256: sha } : undefined,
+          })
+          .catch(() => {});
+      }
+    }
 
     await this.storage.delete(`${STAGED_RESTORE_KEY_PREFIX}${token}`);
 

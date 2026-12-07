@@ -175,7 +175,21 @@ export interface AdminUiCopy {
     | 'goToDbBackupsBtn'
     | 'setupBannerTitle'
     | 'setupBannerSubtitle'
-    | 'setupBannerBtn',
+    | 'setupBannerBtn'
+    | 'compatTitle'
+    | 'compatDesc'
+    | 'compatExportBtn'
+    | 'compatPasswordTitle'
+    | 'compatPasswordDesc'
+    | 'compatPasswordPlaceholder'
+    | 'compatRehashBtn'
+    | 'compatRehashDone'
+    | 'compatReadyBadge'
+    | 'compatWarnBadge'
+    | 'compatReceiptsLabel'
+    | 'compatAdminsLabel'
+    | 'compatPanelsLabel'
+    | 'compatCliHintTitle',
     string
   >;
   orders: {
@@ -1714,6 +1728,33 @@ export interface BackupRestoreResponse {
   };
 }
 
+export interface CompatStatusPayload {
+  architecture: 'cloudflare-do-sqlite';
+  schemaVersion: string;
+  coreSchemaVersion: string;
+  migrationsCount: number;
+  r2Enabled: boolean;
+  receipts: {
+    totalWithImage: number;
+    storedInSqliteBlobs: number;
+    missingCount: number;
+    missingSampleKeys: string[];
+  };
+  adminAuth: {
+    totalAdmins: number;
+    scryptCompatibleCount: number;
+    pbkdf2OnlyUsernames: string[];
+    vpsReady: boolean;
+  };
+  panels: {
+    totalPanels: number;
+    undecryptableKeys: string[];
+    loopbackOrPrivateUrls: Array<{ instanceKey: string; baseUrl: string }>;
+  };
+  portableReady: boolean;
+  warnings: string[];
+}
+
 async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   const method = (init?.method ?? 'GET').toUpperCase();
@@ -2014,6 +2055,15 @@ export const adminApi = {
     return adminFetch<BackupRestoreResponse>('/system/backups/restore-upload', {
       method: 'POST',
       body: fd,
+    });
+  },
+  getCompatStatus() {
+    return adminFetch<{ compat: CompatStatusPayload }>('/system/compat/status');
+  },
+  rehashPortablePassword(currentPassword: string) {
+    return adminFetch<{ ok: true; format: 'scrypt' }>('/system/compat/rehash-portable', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword }),
     });
   },
   getPanels() {

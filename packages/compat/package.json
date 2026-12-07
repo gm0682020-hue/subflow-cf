@@ -1,0 +1,35 @@
+{
+  "name": "@subflow/compat",
+  "version": "1.1.1-cf.1",
+  "description": "Bidirectional database converter, schema translator, and compatibility bridge between SubFlow VPS SQLite and Cloudflare Durable Objects SQLite",
+  "license": "MIT",
+  "author": "mamad pour",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gm0682020-hue/subflow-cf.git",
+    "directory": "packages/compat"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "subflow-compat": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/sql.js": "^1.4.9",
+    "typescript": "^5.8.2",
+    "vitest": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
