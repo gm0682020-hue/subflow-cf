@@ -1,0 +1,80 @@
+name: Deploy to Cloudflare
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Cloudflare deployment target
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - worker
+          - miniapp-pages
+          - admin-pages
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: cloudflare-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Verify & Deploy (${{ inputs.target || 'all' }})
+    if: github.event_name == 'workflow_dispatch' || vars.CF_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Validate Cloudflare credentials
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID repository secrets."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full verification suite before deploy
+        run: |
+          npm run typecheck
+          npm run build
+          npm run scan
+          npm test
+
+      - name: Deploy backend Worker (subflow)
+        if: (inputs.target || 'all') == 'all' || inputs.target == 'worker'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --config packages/worker/wrangler.jsonc
+
+      - name: Deploy Mini App to Cloudflare Pages (subflow-miniapp)
+        if: (inputs.target || 'all') == 'all' || inputs.target == 'miniapp-pages'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy packages/web-miniapp/dist --project-name=subflow-miniapp --branch=main
+
+      - name: Deploy Web Admin to Cloudflare Pages (subflow-admin)
+        if: (inputs.target || 'all') == 'all' || inputs.target == 'admin-pages'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy packages/web-admin/dist --project-name=subflow-admin --branch=main

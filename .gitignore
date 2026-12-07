@@ -1,0 +1,45 @@
+# Security-critical secret files (never commit)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.deploy-state.json
+credentials.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.cert
+*.crt
+secrets/
+data/
+backups/
+uploads/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite*
+
+# Cloudflare / Wrangler local state & generated artifacts
+.wrangler/
+**/.wrangler/
+packages/worker/dist-assets/
+packages/worker/worker-configuration.d.ts
+release-assets/
+
+# Dependencies & build outputs
+node_modules/
+dist/
+**/dist/
+build/
+out/
+coverage/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+tmp/
+temp/

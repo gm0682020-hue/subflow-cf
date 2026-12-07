@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish (e.g. v1.1.1-cf.1)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Verify & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Resolve release tag
+        id: meta
+        run: |
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository at tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify typecheck, builds, scan & tests
+        run: |
+          npm run typecheck
+          npm run build
+          (cd packages/web-miniapp && npx wrangler pages functions build --build-output-directory=dist --outfile=/tmp/mini.js)
+          (cd packages/web-admin && npx wrangler pages functions build --build-output-directory=dist --outfile=/tmp/admin.js)
+          npm run scan
+          npm test
+
+      - name: Build clean release tarball & checksums
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          ARCHIVE="subflow-cloudflare-${VERSION}.tar.gz"
+          mkdir -p release-assets
+          git archive --format=tar.gz --prefix="subflow-cloudflare-${VERSION}/" "$TAG" > "release-assets/${ARCHIVE}"
+          (cd release-assets && sha256sum "${ARCHIVE}" > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Extract changelog release notes
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { inside=1 }
+            inside && /^## \[/ && $0 !~ "^## \\[" ver "\\]" { exit }
+            inside { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "## SubFlow Cloudflare Edition ${VERSION}" > release-notes.md
+          fi
+          {
+            echo ""
+            echo "---"
+            echo ""
+            echo "### Quick Verification & Cloudflare Deploy"
+            echo '```bash'
+            echo "npm ci && npm run build && npm run scan && npm test"
+            echo "npm run deploy:worker"
+            echo '```'
+          } >> release-notes.md
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "$TAG" \
+            --notes-file release-notes.md \
+            release-assets/*

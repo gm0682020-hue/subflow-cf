@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - feat/**
+      - fix/**
+      - docs/**
+      - chore/**
+      - ci/**
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Build, Security Scan & Workerd Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Run TypeScript type checks
+        run: npm run typecheck
+
+      - name: Build frontends, sync Worker assets, and dry-run Worker bundle
+        run: npm run build
+
+      - name: Verify Cloudflare Pages Functions compilation
+        run: |
+          (cd packages/web-miniapp && npx wrangler pages functions build --build-output-directory=dist --outfile=/tmp/subflow-miniapp-functions.js)
+          (cd packages/web-admin && npx wrangler pages functions build --build-output-directory=dist --outfile=/tmp/subflow-admin-functions.js)
+
+      - name: Run Zero-Leak, Brotli budget, CSP & bundle purity scan
+        run: npm run scan
+
+      - name: Verify committed CSP hashes match built bundles
+        run: git diff --exit-code -- packages/worker/src/api/generated-csp.ts packages/web-miniapp/public/_headers packages/web-admin/public/_headers
+
+      - name: Run workerd / Durable Object SQLite test suite
+        run: npm test
+
+      - name: Verify repository contains no leaked secrets, env files, or local artifacts
+        run: |
+          node -e '
+            const { execSync } = require("node:child_process");
+            const fs = require("node:fs");
+            const files = execSync("git ls-files", { encoding: "utf8" }).split(/\r?\n/).filter(Boolean);
+            const forbiddenPaths = [/(^|\/)\.env($|\.)/, /(^|\/)\.dev\.vars($|\.)/, /(^|\/)\.wrangler\//, /\.sqlite/, /\.db$/];
+            const bad = [];
+            for (const f of files) {
+              if (f.endsWith(".example")) continue;
+              if (forbiddenPaths.some((re) => re.test(f))) bad.push(`Forbidden tracked file: ${f}`);
+              if (!/\.(ts|tsx|js|mjs|json|jsonc|md|yml|yaml|sql|html|css)$/i.test(f)) continue;
+              if (!fs.existsSync(f)) continue;
+              const txt = fs.readFileSync(f, "utf8");
+              if (/BEGIN (OPENSSH|RSA|EC|PRIVATE) KEY/.test(txt)) bad.push(`Private key header in ${f}`);
+              if (!f.startsWith("packages/worker/test/") && /\b[0-9]{8,11}:AA[A-Za-z0-9_-]{30,}\b/.test(txt)) bad.push(`Bot token pattern in ${f}`);
+            }
+            if (bad.length > 0) {
+              console.error(bad.join("\n"));
+              process.exit(1);
+            }
+            console.log(`Hygiene verified across ${files.length} tracked files.`);
+          '

@@ -1,0 +1,54 @@
+# Local Wrangler development secrets template
+# Copy to packages/worker/.dev.vars (never commit .dev.vars!)
+#
+# Leave secrets empty to boot directly into first-run /setup wizard, OR fill them
+# below (or via `npx wrangler secret put <KEY>`) to boot directly into runtime mode.
+
+NODE_ENV=development
+APP_NAME=SubFlow
+APP_TITLE="پنل مدیریت SubFlow"
+USERNAME_PREFIX=sf
+DEFAULT_LOCALE=fa-IR
+TIMEZONE=Asia/Tehran
+SUPPORT_CONTACT=
+
+# Optional first-run /setup bootstrap token (min 32 chars). Auto-generated in DO storage if unset.
+SETUP_BOOTSTRAP_TOKEN=
+
+# Core runtime secrets (set via `wrangler secret put` in production)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+WEBHOOK_PATH_SECRET=
+MINIAPP_JWT_SECRET=
+ADMIN_SESSION_SECRET=
+APP_ENCRYPTION_KEY=
+
+# Initial admin account (seeded once on first boot)
+BOOTSTRAP_ADMIN_USERNAME=admin
+BOOTSTRAP_ADMIN_PASSWORD=
+BOOTSTRAP_ADMIN_TELEGRAM_ID=
+ADMIN_IDS=
+
+# Domains (auto-detected if omitted; set explicitly for production multi-domain setup)
+ROOT_DOMAIN=
+MINIAPP_DOMAIN=
+PANEL_DOMAIN=
+PUBLIC_URL=
+
+# Optional provider env bootstrap (panels can also be added dynamically inside Admin UI)
+SOLIDLAYER_BASE_URL=
+SOLIDLAYER_API_KEY=
+PASARGAD_BASE_URL=
+PASARGAD_API_KEY=
+SANAEI_BASE_URL=
+SANAEI_API_KEY=
+SANAEI_USERNAME=
+SANAEI_PASSWORD=
+SANAEI_SUB_BASE_URL=
+
+# Optional Telegram channel IDs
+RECEIPT_ARCHIVE_CHANNEL_ID=
+ADMIN_ALERT_CHANNEL_ID=
+
+# Local testing override only (keep false in production)
+ALLOW_LOOPBACK_PANELS=false

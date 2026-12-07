@@ -1,0 +1,29 @@
+{
+  "name": "@subflow/web-admin",
+  "version": "1.1.1",
+  "description": "SubFlow RTL Web Admin Dashboard (Preact)",
+  "license": "MIT",
+  "author": "mamad pour",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gm0682020-hue/subflow-cloudflare.git",
+    "directory": "packages/web-admin"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "deploy:pages": "wrangler pages deploy dist --project-name=subflow-admin"
+  },
+  "dependencies": {
+    "preact": "^10.26.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.9.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.1",
+    "vite-plugin-compression2": "^2.5.4"
+  }
+}

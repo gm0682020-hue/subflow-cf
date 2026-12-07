@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug in SubFlow Cloudflare Edition
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve **SubFlow Cloudflare Edition**! Please share exact reproduction steps without posting real tokens, account IDs, or passwords.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Surface / بخش درگیر
+      options:
+        - Backend Worker & Durable Object (@subflow/worker)
+        - Telegram Bot Webhook
+        - Compact Mini App (@subflow/web-miniapp)
+        - Web Admin Panel (@subflow/web-admin)
+        - Cloudflare Pages Functions
+        - Provider Adapter (SolidLayer / PasarGuard / 3x-ui / Custom HTTP)
+        - Setup Wizard (/setup) / Snapshot Backup (.subflow.json.gz)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / شرح خطا
+      description: Clear description of expected vs. actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: deployment
+    attributes:
+      label: Deployment Mode / روش استقرار
+      description: Single Worker + ASSETS or Worker + Cloudflare Pages? Free or Paid Workers plan?
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Wrangler / Console Logs
+      description: Redact tokens, webhook secrets, cookies, and account IDs before pasting!
+      render: shell
+    validations:
+      required: false

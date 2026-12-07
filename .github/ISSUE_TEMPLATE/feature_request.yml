@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest a new feature, Cloudflare optimization, or provider improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary / خلاصه پیشنهاد
+      description: Describe what you want to add or improve.
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Use Case & Edge Impact
+      description: Explain how this helps operators or fits Cloudflare Workers / DO / Pages constraints.
+    validations:
+      required: false

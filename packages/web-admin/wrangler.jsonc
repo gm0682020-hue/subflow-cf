@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "subflow-admin",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-03",
+  "services": [
+    {
+      "binding": "BACKEND",
+      "service": "subflow"
+    }
+  ]
+}

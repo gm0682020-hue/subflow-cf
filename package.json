@@ -1,0 +1,32 @@
+{
+  "name": "subflow-cloudflare",
+  "version": "1.1.1-cf.1",
+  "description": "Cloudflare Workers, Durable Objects SQLite & Cloudflare Pages native port of SubFlow",
+  "license": "MIT",
+  "author": "mamad pour",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gm0682020-hue/subflow-cloudflare.git"
+  },
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build:frontends": "npm run build --workspace=@subflow/web-miniapp && npm run build --workspace=@subflow/web-admin && node scripts/sync-worker-assets.mjs && node scripts/emit-csp-hashes.mjs --write",
+    "build": "npm run build:frontends && npm run build --workspace=@subflow/worker",
+    "typecheck": "npm run typecheck --workspace=@subflow/worker && npm run typecheck --workspace=@subflow/web-miniapp && npm run typecheck --workspace=@subflow/web-admin",
+    "test": "npm test --workspace=@subflow/worker",
+    "scan": "node scripts/scan-secrets-and-bundles.mjs",
+    "dev": "npm run build:frontends && npm run dev --workspace=@subflow/worker",
+    "cf-types": "npm run cf-types --workspace=@subflow/worker",
+    "deploy:worker": "npm run build && npm run deploy --workspace=@subflow/worker",
+    "deploy:miniapp-pages": "npm run build:frontends && npm run deploy:pages --workspace=@subflow/web-miniapp",
+    "deploy:admin-pages": "npm run build:frontends && npm run deploy:pages --workspace=@subflow/web-admin",
+    "deploy:all": "npm run deploy:worker && npm run deploy:miniapp-pages && npm run deploy:admin-pages"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
