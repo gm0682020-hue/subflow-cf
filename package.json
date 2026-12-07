@@ -1,13 +1,32 @@
 {
-  "name": "subflow-cloudflare",
+  "name": "subflow-cf",
   "version": "1.1.1-cf.1",
   "description": "Cloudflare Workers, Durable Objects SQLite & Cloudflare Pages native port of SubFlow",
   "license": "MIT",
   "author": "mamad pour",
   "repository": {
     "type": "git",
-    "url": "https://github.com/gm0682020-hue/subflow-cloudflare.git"
+    "url": "https://github.com/gm0682020-hue/subflow-cf.git"
   },
+  "homepage": "https://github.com/gm0682020-hue/subflow-cf#readme",
+  "bugs": {
+    "url": "https://github.com/gm0682020-hue/subflow-cf/issues"
+  },
+  "keywords": [
+    "subflow",
+    "subflow-cf",
+    "cloudflare-workers",
+    "durable-objects",
+    "cloudflare-pages",
+    "telegram-bot",
+    "telegram-mini-app",
+    "3x-ui",
+    "pasarguard",
+    "solidlayer",
+    "subscription-management",
+    "hono",
+    "sqlite"
+  ],
   "private": true,
   "type": "module",
   "workspaces": [

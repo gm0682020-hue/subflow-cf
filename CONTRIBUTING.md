@@ -7,8 +7,8 @@ Contributions, bug reports, adapter improvements, and Cloudflare edge optimizati
 ## Local Development
 
 ```bash
-git clone https://github.com/gm0682020-hue/subflow-cloudflare.git
-cd subflow-cloudflare
+git clone https://github.com/gm0682020-hue/subflow-cf.git
+cd subflow-cf
 npm ci
 cp packages/worker/.dev.vars.example packages/worker/.dev.vars
 npm run typecheck

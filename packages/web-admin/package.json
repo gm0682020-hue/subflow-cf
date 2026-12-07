@@ -6,7 +6,7 @@
   "author": "mamad pour",
   "repository": {
     "type": "git",
-    "url": "https://github.com/gm0682020-hue/subflow-cloudflare.git",
+    "url": "https://github.com/gm0682020-hue/subflow-cf.git",
     "directory": "packages/web-admin"
   },
   "private": true,

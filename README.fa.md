@@ -30,7 +30,7 @@
 
 ## معماری: مقایسه با نسخهٔ VPS
 
-| بخش | نسخهٔ سرور (`subflow-public`) | نسخهٔ کلادفلر (`subflow-cloudflare`) |
+| بخش | نسخهٔ سرور (`subflow-public`) | نسخهٔ کلادفلر (`subflow-cf`) |
 | :--- | :--- | :--- |
 | **دیتابیس و تراکنش** | `better-sqlite3` (`WAL`, `BEGIN IMMEDIATE`) | **Durable Object SQLite** (`ctx.storage.sql` + `transactionSync` اتمیک + شبیه‌سازی دقیق `.changes`) |
 | **مایگریشن و تریگرها** | اجرای فایل‌های `0000`–`0013` روی دیسک | اجرای `0000`–`0014` از طریق ماژول `Text` ورکر با حفظ کامل تریگرها و قیود `CHECK` |
@@ -49,8 +49,8 @@
 پیش‌نیازها: **Node.js `>= 22.0.0`** و **npm `>= 10`** (به همراه حساب کلادفلر و توکن ربات تلگرام از [`@BotFather`](https://t.me/BotFather)).
 
 ```bash
-git clone https://github.com/gm0682020-hue/subflow-cloudflare.git
-cd subflow-cloudflare
+git clone https://github.com/gm0682020-hue/subflow-cf.git
+cd subflow-cf
 npm ci
 npm run typecheck
 npm run build

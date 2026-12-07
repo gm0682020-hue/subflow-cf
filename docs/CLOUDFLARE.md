@@ -2,7 +2,7 @@
 
 > **Language / زبان:** **English** | [**🇮🇷 مستندات فارسی (CLOUDFLARE.fa.md)**](./fa/CLOUDFLARE.fa.md)
 
-`subflow-cloudflare` is a native edge rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-public)** built to run end-to-end on **Cloudflare Workers**, **Durable Objects (SQLite)**, **Workers Static Assets**, and **Cloudflare Pages** without any VPS, reverse proxy, systemd unit, or external database server.
+`subflow-cf` is a native edge rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-public)** built to run end-to-end on **Cloudflare Workers**, **Durable Objects (SQLite)**, **Workers Static Assets**, and **Cloudflare Pages** without any VPS, reverse proxy, systemd unit, or external database server.
 
 ---
 

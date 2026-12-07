@@ -2,7 +2,7 @@
 
 > **زبان / Language:** **🇮🇷 فارسی** | [**🇬🇧 English Changelog (CHANGELOG.md)**](../../CHANGELOG.md)
 
-تمامی تغییرات مهم پروژهٔ `subflow-cloudflare` بر اساس استاندارد [Semantic Versioning](https://semver.org/) در این فایل ثبت می‌شوند.
+تمامی تغییرات مهم پروژهٔ `subflow-cf` بر اساس استاندارد [Semantic Versioning](https://semver.org/) در این فایل ثبت می‌شوند.
 
 ## [1.1.1-cf.1] - 2026-12-07
 

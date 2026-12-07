@@ -30,7 +30,7 @@ Edge-native rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-publ
 
 ## Architecture: VPS vs. Cloudflare Edge
 
-| Component | Upstream VPS (`subflow-public`) | Cloudflare Edition (`subflow-cloudflare`) |
+| **Component** | **Upstream VPS (`subflow-public`)** | **Cloudflare Edition (`subflow-cf`)** |
 | :--- | :--- | :--- |
 | **Database & Transactions** | `better-sqlite3` (`WAL`, `BEGIN IMMEDIATE`) | **Durable Object SQLite** (`ctx.storage.sql` + `transactionSync` + `.changes` adapter) |
 | **Migrations & Triggers** | Drizzle `0000`–`0013` on disk `.db` | Drizzle `0000`–`0014` bundled via Wrangler `Text` rules with triggers intact |
@@ -55,8 +55,8 @@ Edge-native rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-publ
 ### Local Development
 
 ```bash
-git clone https://github.com/gm0682020-hue/subflow-cloudflare.git
-cd subflow-cloudflare
+git clone https://github.com/gm0682020-hue/subflow-cf.git
+cd subflow-cf
 npm ci
 npm run typecheck
 npm run build

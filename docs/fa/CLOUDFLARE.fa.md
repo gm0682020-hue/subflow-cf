@@ -2,7 +2,7 @@
 
 > **زبان / Language:** **🇮🇷 فارسی** | [**🇬🇧 English (CLOUDFLARE.md)**](../CLOUDFLARE.md)
 
-پروژهٔ `subflow-cloudflare` پیاده‌سازی بومی و کامل **[SubFlow](https://github.com/gm0682020-hue/subflow-public)** روی **Cloudflare Workers**، **Durable Objects (SQLite)**، **Workers Static Assets** و **Cloudflare Pages** است؛ بدون نیاز به سرور مجازی (VPS)، Nginx، سرویس‌منیجر systemd یا دیتابیس خارجی.
+پروژهٔ `subflow-cf` پیاده‌سازی بومی و کامل **[SubFlow](https://github.com/gm0682020-hue/subflow-public)** روی **Cloudflare Workers**، **Durable Objects (SQLite)**، **Workers Static Assets** و **Cloudflare Pages** است؛ بدون نیاز به سرور مجازی (VPS)، Nginx، سرویس‌منیجر systemd یا دیتابیس خارجی.
 
 ---
 

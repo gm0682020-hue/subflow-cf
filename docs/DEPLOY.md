@@ -2,7 +2,7 @@
 
 > **Language / زبان:** **English** | [**🇮🇷 راهنمای کامل فارسی (DEPLOY.fa.md)**](./fa/DEPLOY.fa.md)
 
-This guide covers all production deployment topologies for `subflow-cloudflare`, Cloudflare secrets, custom domains, Telegram webhook activation, optional R2 mirroring, and automated GitHub Actions deployments.
+This guide covers all production deployment topologies for `subflow-cf`, Cloudflare secrets, custom domains, Telegram webhook activation, optional R2 mirroring, and automated GitHub Actions deployments.
 
 ---
 

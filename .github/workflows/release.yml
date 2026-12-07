@@ -57,9 +57,9 @@ jobs:
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           VERSION="${{ steps.meta.outputs.version }}"
-          ARCHIVE="subflow-cloudflare-${VERSION}.tar.gz"
+          ARCHIVE="subflow-cf-${VERSION}.tar.gz"
           mkdir -p release-assets
-          git archive --format=tar.gz --prefix="subflow-cloudflare-${VERSION}/" "$TAG" > "release-assets/${ARCHIVE}"
+          git archive --format=tar.gz --prefix="subflow-cf-${VERSION}/" "$TAG" > "release-assets/${ARCHIVE}"
           (cd release-assets && sha256sum "${ARCHIVE}" > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt
 

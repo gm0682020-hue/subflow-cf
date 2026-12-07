@@ -2,7 +2,7 @@
 
 > **Language / زبان:** **English** | [**🇮🇷 راهنمای کامل فارسی (ADMIN_GUIDE.fa.md)**](./fa/ADMIN_GUIDE.fa.md)
 
-This guide covers everyday administration, multi-panel configuration, financial P&L monitoring, `.subflow.json.gz` snapshot backups, and Telegram `/admin` operations inside `subflow-cloudflare`.
+This guide covers everyday administration, multi-panel configuration, financial P&L monitoring, `.subflow.json.gz` snapshot backups, and Telegram `/admin` operations inside `subflow-cf`.
 
 ---
 
@@ -12,7 +12,7 @@ This guide covers everyday administration, multi-panel configuration, financial 
 - **In-Panel 6-Step Setup Checklist (`Settings`):** Tracks live brand identity, connected panel health, catalog items, active bank card, Telegram channels, and free trial state.
 - **Zero-Restart Live Branding:** Edit brand name (`APP_NAME` / live settings), admin title, username prefix (`USERNAME_PREFIX`), mini-app copy templates, currency label, and quick wallet preset amounts dynamically in Settings.
 - **Bilingual Web Admin (`EN / فارسی`):** Instant RTL Persian (`fa-IR`) and LTR English (`en-US`) mode switch in the top header with automatic direction (`dir="rtl"` / `dir="ltr"`) and theme (`dark` / `light`) persistence.
-- **Version & Release Checker:** Queries releases from `gm0682020-hue/subflow-cloudflare` and displays whether an edge deploy (`npm run deploy:all`) is available.
+- **Version & Release Checker:** Queries releases from `gm0682020-hue/subflow-cf` and displays whether an edge deploy (`npm run deploy:all`) is available.
 
 ---
 
