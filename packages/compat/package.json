@@ -24,7 +24,7 @@
     "sql.js": "^1.17.0"
   },
   "devDependencies": {
-    "@types/node": "^22.13.10",
+    "@types/node": "^26.6.11",
     "@types/sql.js": "^1.4.9",
     "typescript": "^5.8.2",
     "vitest": "^4.1.0"
