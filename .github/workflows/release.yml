@@ -110,7 +110,7 @@ jobs:
           cp scripts/install-cf.sh release-assets/install-cf.sh
 
       - name: Download standalone installer executables
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: installer-*
           path: release-assets
