@@ -54,7 +54,7 @@ jobs:
           ./packages/installer/dist-bin/${{ matrix.artifact }} --version
 
       - name: Upload standalone executable artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installer-${{ matrix.os }}
           path: packages/installer/dist-bin/${{ matrix.artifact }}
