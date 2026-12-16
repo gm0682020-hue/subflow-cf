@@ -1,8 +1,8 @@
 import path from 'node:path';
 
 export const BACKUP_FORMAT = 'subflow-cf-backup-v1' as const;
-export const VPS_SCHEMA_VERSION = '0015';
-export const CF_SCHEMA_VERSION = '0015';
+export const VPS_SCHEMA_VERSION = '0016';
+export const CF_SCHEMA_VERSION = '0016';
 export const CF_ONLY_MIGRATION_TAGS = ['0014_cloudflare_storage'] as const;
 
 export const CORE_SHARED_TABLES = [

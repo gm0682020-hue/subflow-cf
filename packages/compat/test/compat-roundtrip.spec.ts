@@ -156,6 +156,7 @@ describe('@subflow/compat bidirectional VPS <-> Cloudflare database translator',
         '0012_trial_quotas_and_provider_rules',
         '0013_pre_purchase_messages',
         '0015_instant_delivery_trust_clawback',
+        '0016_panel_service_pricing',
       ]);
       expect(vpsToCf.report.receiptsEmbeddedOrExtracted).toBe(1);
       expect(vpsToCf.report.missingReceiptKeys).toEqual([]);
@@ -220,7 +221,7 @@ describe('@subflow/compat bidirectional VPS <-> Cloudflare database translator',
         const migCount = restoredDb.get<{ cnt: number }>(
           'SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"',
         );
-        expect(Number(migCount?.cnt ?? 0)).toBe(15);
+        expect(Number(migCount?.cnt ?? 0)).toBe(16);
 
         // Panel creds re-encrypted back to vpsKey and URL rewritten back to loopback
         const panel = restoredDb.get<{ base_url: string; credentials_enc: string }>(

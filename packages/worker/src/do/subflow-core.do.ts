@@ -258,6 +258,7 @@ export class SubFlowCoreDO extends DurableObject<Env> {
     const cardPoolService = new CardPoolService(this.sqlite, this.db, settingsService);
     const userService = new UserService(this.db);
     const catalogService = new CatalogService(this.db, registry, settingsService);
+    panelManagerService.onChanged(() => catalogService.invalidateCache());
     const pricingService = new PricingService(catalogService, registry, settingsService);
     const promoService = new PromoService(this.sqlite, this.db, settingsService);
     const walletService = new WalletService(this.sqlite, this.db);

@@ -15,6 +15,7 @@ import m0012 from '../../drizzle/0012_trial_quotas_and_provider_rules.sql';
 import m0013 from '../../drizzle/0013_pre_purchase_messages.sql';
 import m0014 from '../../drizzle/0014_cloudflare_storage.sql';
 import m0015 from '../../drizzle/0015_instant_delivery_trust_clawback.sql';
+import m0016 from '../../drizzle/0016_panel_service_pricing.sql';
 
 export interface MigrationEntry {
   tag: string;
@@ -39,6 +40,7 @@ export const MIGRATIONS: readonly MigrationEntry[] = [
   { tag: '0013_pre_purchase_messages', when: 1796650000000, sql: m0013 },
   { tag: '0014_cloudflare_storage', when: 1796700000000, sql: m0014 },
   { tag: '0015_instant_delivery_trust_clawback', when: 1797408870440, sql: m0015 },
+  { tag: '0016_panel_service_pricing', when: 1797450000000, sql: m0016 },
 ];
 
 /**
