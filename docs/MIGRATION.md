@@ -10,7 +10,7 @@
 
 | Dimension | Upstream VPS (`subflow-public`) | Cloudflare Edition (`subflow-cf`) | How `@subflow/compat` Bridges It |
 | :--- | :--- | :--- | :--- |
-| **Database Format** | Binary SQLite `.db` / `.db.gz` (schema `0000`–`0013`) | DO SQLite `.subflow.json.gz` snapshot (`subflow-cf-backup-v1`, `0000`–`0014`) | Lossless schema conversion + `0000`–`0013` upgrades + exact Drizzle SHA-256 hashes + `sqlite_sequence` parity |
+| **Database Format** | Binary SQLite `.db` / `.db.gz` (schema `0000`–`0014`) | DO SQLite `.subflow.json.gz` snapshot (`subflow-cf-backup-v1`, `0000`–`0015`) | Lossless schema conversion + old-schema upgrades + exact Drizzle SHA-256 hashes + `sqlite_sequence` parity (excludes CF-only `0014_cloudflare_storage` on export) |
 | **Receipt Images** | Files inside `RECEIPTS_DIR` (`image_path`) | Rows in DO SQLite `receipt_blobs` (+ optional R2 mirror) | `vps-to-cf` embeds disk/HTTP receipt bytes into `receipt_blobs`; `cf-to-vps` extracts verified binaries to `--out-receipts-dir` (`0600`) |
 | **Admin Passwords** | `scrypt` (`<salt>:<hex>`) | `PBKDF2-SHA256` default **+** legacy `scrypt` verification | Convert your hash anytime inside **Web Admin -> Logs -> Backups** (`scrypt` works on **both**!) or pass `--admin-password user=pass` |
 | **At-Rest Crypto** | AES-256-GCM (`v1:iv:tag:cipher`) via `APP_ENCRYPTION_KEY` | Identical AES-256-GCM via `APP_ENCRYPTION_KEY` | Same key works seamlessly; if rotating keys, pass `--from-key` & `--to-key` to re-encrypt `credentials_enc` and `totp_secret_enc` |

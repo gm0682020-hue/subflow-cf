@@ -155,6 +155,7 @@ describe('@subflow/compat bidirectional VPS <-> Cloudflare database translator',
         '0011_renewal_idempotency_checkpoint',
         '0012_trial_quotas_and_provider_rules',
         '0013_pre_purchase_messages',
+        '0015_instant_delivery_trust_clawback',
       ]);
       expect(vpsToCf.report.receiptsEmbeddedOrExtracted).toBe(1);
       expect(vpsToCf.report.missingReceiptKeys).toEqual([]);
@@ -215,11 +216,11 @@ describe('@subflow/compat bidirectional VPS <-> Cloudflare database translator',
         );
         expect(cfBlobTable).toBeUndefined();
 
-        // Migrations are strictly 0000..0013 (14 entries)
+        // Migrations are strictly 0000..0013 + 0015 (15 shared entries, excluding 0014_cloudflare_storage)
         const migCount = restoredDb.get<{ cnt: number }>(
           'SELECT COUNT(*) AS cnt FROM "__drizzle_migrations"',
         );
-        expect(Number(migCount?.cnt ?? 0)).toBe(14);
+        expect(Number(migCount?.cnt ?? 0)).toBe(15);
 
         // Panel creds re-encrypted back to vpsKey and URL rewritten back to loopback
         const panel = restoredDb.get<{ base_url: string; credentials_enc: string }>(
@@ -274,7 +275,7 @@ describe('@subflow/compat bidirectional VPS <-> Cloudflare database translator',
     const vpsDb = await openCompatSqlite({ engine: 'node:sqlite' });
     let vpsBytes: Uint8Array;
     try {
-      applyMigrationsUpTo(vpsDb, { maxPrefix: '0013' });
+      applyMigrationsUpTo(vpsDb, { maxPrefix: '0015', excludeTags: ['0014_cloudflare_storage'] });
       const now = Date.now();
       vpsDb.run(
         `INSERT INTO users (id, username, wallet_balance, created_at, updated_at) VALUES (555, 'http_user', 10000, ?, ?)`,

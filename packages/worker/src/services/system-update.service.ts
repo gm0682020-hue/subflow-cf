@@ -2,7 +2,7 @@ import type { AuditService } from './audit.service.js';
 
 export const DEFAULT_GITHUB_REPO = 'gm0682020-hue/subflow-cf';
 export const PUBLIC_GITHUB_REPO = DEFAULT_GITHUB_REPO;
-export const WORKER_APP_VERSION = '1.1.1-cf.2';
+export const WORKER_APP_VERSION = '1.2.1-cf.1';
 export const CANONICAL_UPGRADE_COMMAND = 'npm run deploy:all';
 
 export function resolveGithubRepoSlug(override?: string): string {

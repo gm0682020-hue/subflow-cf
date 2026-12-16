@@ -32,6 +32,7 @@ import {
   runtimeSettingsSchema,
   type RuntimeSettings,
 } from '../../services/settings.service.js';
+import { registerTelegramWebhookAndMenu } from '../../services/telegram-setup.js';
 import { runWithMessageKind } from '../../services/user-message.service.js';
 import type { WalletTxCategory } from '../../services/wallet.service.js';
 import {
@@ -67,6 +68,8 @@ const reviewSchema = z.object({
   decision: z.enum(['approved', 'rejected']),
   rejectionReason: z.string().max(300).optional(),
   approvedAmountToman: z.number().int().positive().optional(),
+  enforcementMode: z.enum(['auto_revoke', 'manual_only']).optional(),
+  restrictUserInstant: z.boolean().optional(),
 });
 
 const providerControlSchema = z.object({
@@ -131,6 +134,19 @@ export function serializeAdminSettings(s: RuntimeSettings) {
     admin_notify_chat_ids: s.admin_notify_chat_ids,
     receipt_archive_channel: s.receipt_archive_channel,
     admin_alerts_channel: s.admin_alerts_channel,
+    forced_join_enabled: s.forced_join_enabled,
+    forced_join_channel: s.forced_join_channel,
+    payment_card_to_card_enabled: s.payment_card_to_card_enabled,
+    payment_wallet_enabled: s.payment_wallet_enabled,
+    instant_delivery_enabled: s.instant_delivery_enabled,
+    instant_delivery_renew_enabled: s.instant_delivery_renew_enabled,
+    instant_delivery_wallet_topup_enabled: s.instant_delivery_wallet_topup_enabled,
+    instant_delivery_max_pending_per_user: s.instant_delivery_max_pending_per_user,
+    instant_delivery_max_amount_toman: s.instant_delivery_max_amount_toman,
+    instant_delivery_block_duplicates: s.instant_delivery_block_duplicates,
+    instant_delivery_auto_restrict_on_reject: s.instant_delivery_auto_restrict_on_reject,
+    reminders_low_hours: s.reminders_low_hours,
+    referral_show_pending_notice: s.referral_show_pending_notice,
   };
 }
 
@@ -216,6 +232,32 @@ export function createAdminRoutes(
   const clearSessionCookies = (c: Context) => {
     deleteCookie(c, ADMIN_SESSION_COOKIE, { path: '/' });
     deleteCookie(c, LEGACY_ADMIN_SESSION_COOKIE, { path: '/' });
+  };
+
+  type ProvidersSnapshotPayload = {
+    providers: ReturnType<typeof deps.registry.listCapabilities>;
+    health: Record<string, { ok: boolean; latencyMs: number; detail?: string; recentErrors?: Array<{ ts: number; code: string; message: string }>; circuitState?: string }>;
+    options: Record<string, Array<{ id: number | string; name: string }>>;
+    resellerStats: Record<string, unknown>;
+    extendedTelemetry: Record<string, unknown>;
+    controls: ReturnType<typeof deps.settingsService.getAll>['provider_controls'];
+  };
+  let providersSnapshotCache: { ts: number; data: ProvidersSnapshotPayload } | null = null;
+  const PROVIDERS_CACHE_TTL_MS = 25_000;
+  const PROBE_RACE_MS = 3_500;
+  const invalidateProvidersCache = () => {
+    providersSnapshotCache = null;
+  };
+  const raceTimeout = <T>(p: Promise<T>, ms: number, fallback: T): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    return Promise.race([
+      p.finally(() => {
+        if (timer !== null) clearTimeout(timer);
+      }),
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
   };
 
   router.post('/login', loginLimiter, csrfPreAuth, async (c) => {
@@ -437,6 +479,13 @@ export function createAdminRoutes(
     }
   });
 
+  router.get('/security/login-attempts', (c) => {
+    const limit = Number(c.req.query('limit') ?? 50);
+    return c.json({
+      attempts: deps.authService.listLoginAttempts(limit),
+    });
+  });
+
   router.get('/metrics', (c) => {
     const excludeAdmins = c.req.query('excludeAdmins') === 'true';
     return c.json({
@@ -487,40 +536,81 @@ export function createAdminRoutes(
   });
 
   router.get('/providers', async (c) => {
-    const health = await deps.registry.healthCheckAll();
     const capabilities = deps.registry.listCapabilities();
     const controls = deps.settingsService.getAll().provider_controls;
+    const isQuick = c.req.query('quick') === '1';
+    const isFresh = c.req.query('fresh') === '1';
+
+    if (isQuick) {
+      if (providersSnapshotCache) {
+        return c.json({
+          ...providersSnapshotCache.data,
+          providers: capabilities,
+          controls,
+        });
+      }
+      const quickHealth: ProvidersSnapshotPayload['health'] = {};
+      const quickOptions: Record<string, Array<{ id: number | string; name: string }>> = {};
+      const quickStats: Record<string, unknown> = {};
+      const quickTelemetry: Record<string, unknown> = {};
+      for (const cap of capabilities) {
+        quickHealth[cap.providerKey] = { ok: false, latencyMs: 0 };
+        quickOptions[cap.providerKey] = [];
+        quickStats[cap.providerKey] = null;
+        quickTelemetry[cap.providerKey] = null;
+      }
+      return c.json({
+        providers: capabilities,
+        health: quickHealth,
+        options: quickOptions,
+        resellerStats: quickStats,
+        extendedTelemetry: quickTelemetry,
+        controls,
+      });
+    }
+
+    if (!isFresh && providersSnapshotCache && Date.now() - providersSnapshotCache.ts < PROVIDERS_CACHE_TTL_MS) {
+      return c.json({
+        ...providersSnapshotCache.data,
+        providers: capabilities,
+        controls,
+      });
+    }
+
+    const healthPromise = raceTimeout(
+      deps.registry.healthCheckAll(),
+      PROBE_RACE_MS + 500,
+      Object.fromEntries(
+        capabilities.map((cap) => [cap.providerKey, { ok: false, latencyMs: PROBE_RACE_MS, detail: 'Timeout' }]),
+      ) as Awaited<ReturnType<typeof deps.registry.healthCheckAll>>,
+    );
     const options: Record<string, Array<{ id: number | string; name: string }>> = {};
     const resellerStats: Record<string, unknown> = {};
     const extendedTelemetry: Record<string, unknown> = {};
-    await Promise.all(
-      capabilities.map(async (cap) => {
+    const [health] = await Promise.all([
+      healthPromise,
+      ...capabilities.map(async (cap) => {
         const provider = deps.registry.get(cap.providerKey);
-        try {
-          options[cap.providerKey] = await provider.listOptions();
-        } catch {
-          options[cap.providerKey] = [];
-        }
-        try {
-          resellerStats[cap.providerKey] = await provider.getResellerStats();
-        } catch {
-          resellerStats[cap.providerKey] = null;
-        }
-        try {
-          extendedTelemetry[cap.providerKey] = await provider.getExtendedTelemetry();
-        } catch {
-          extendedTelemetry[cap.providerKey] = null;
-        }
+        const [opts, stats, tel] = await Promise.all([
+          raceTimeout(provider.listOptions().catch(() => []), PROBE_RACE_MS, []),
+          raceTimeout(provider.getResellerStats().catch(() => null), PROBE_RACE_MS, null),
+          raceTimeout(provider.getExtendedTelemetry().catch(() => null), PROBE_RACE_MS, null),
+        ]);
+        options[cap.providerKey] = opts;
+        resellerStats[cap.providerKey] = stats;
+        extendedTelemetry[cap.providerKey] = tel;
       }),
-    );
-    return c.json({
+    ]);
+    const payload: ProvidersSnapshotPayload = {
       providers: capabilities,
       health,
       options,
       resellerStats,
       extendedTelemetry,
       controls,
-    });
+    };
+    providersSnapshotCache = { ts: Date.now(), data: payload };
+    return c.json(payload);
   });
 
   router.get('/panels', (c) => {
@@ -548,6 +638,7 @@ export function createAdminRoutes(
         c.get('admin').id,
         extractReqMeta(c, trustProxy),
       );
+      invalidateProvidersCache();
       return c.json({ panel }, 201);
     } catch (err) {
       if (err instanceof AppError) {
@@ -616,6 +707,7 @@ export function createAdminRoutes(
       c.get('admin').id,
       extractReqMeta(c, trustProxy),
     );
+    if (updated) invalidateProvidersCache();
     return updated
       ? c.json({ panel: updated })
       : c.json({ error: { code: 'NOT_FOUND', message: 'پنل یافت نشد.' } }, 404);
@@ -629,6 +721,7 @@ export function createAdminRoutes(
     if (!id) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه پنل نامعتبر است.' } }, 400);
     try {
       const ok = deps.panelManagerService.deleteInstance(id, c.get('admin').id, extractReqMeta(c, trustProxy));
+      if (ok) invalidateProvidersCache();
       return ok ? c.json({ deleted: true }) : c.json({ error: { code: 'NOT_FOUND', message: 'پنل یافت نشد.' } }, 404);
     } catch (err) {
       if (err instanceof AppError) {
@@ -800,6 +893,7 @@ export function createAdminRoutes(
       extractReqMeta(c, trustProxy),
     );
     deps.registry.applyControls(updated.provider_controls);
+    invalidateProvidersCache();
     const health = await deps.registry.healthCheckAll();
     return c.json({
       providerKey,
@@ -974,6 +1068,39 @@ export function createAdminRoutes(
       `🔔 <b>اعلان آزمایشی مدیریت</b>\nارسال‌شده توسط ادمین: <code>${escapeTelegramHtml(admin.username)}</code>`,
     );
     return c.json(result);
+  });
+
+  router.post('/telegram/register-webhook', async (c) => {
+    const botToken =
+      deps.telegramWebhookConfig?.botToken?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() || '';
+    const webhookPathSecret =
+      deps.telegramWebhookConfig?.webhookPathSecret?.trim() || process.env.WEBHOOK_PATH_SECRET?.trim() || '';
+    const webhookSecret =
+      deps.telegramWebhookConfig?.webhookSecret?.trim() || process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || '';
+    const miniappDomain =
+      deps.telegramWebhookConfig?.miniappDomain?.trim() || process.env.MINIAPP_DOMAIN?.trim() || '';
+    const publicUrl =
+      deps.telegramWebhookConfig?.publicUrl?.trim() || process.env.PUBLIC_URL?.trim() || deps.miniappUrl || '';
+    const menuLabel = resolveTelegramMenuButtonLabel(deps.settingsService.getAll());
+
+    const result = await registerTelegramWebhookAndMenu({
+      botToken,
+      miniappDomain,
+      publicUrl,
+      webhookPathSecret,
+      webhookSecret,
+      menuLabel,
+    });
+    const meta = extractReqMeta(c, trustProxy);
+    deps.auditService.record({
+      adminUserId: c.get('admin').id,
+      action: 'telegram.register_webhook',
+      targetType: 'telegram_bot',
+      targetId: result.webhookUrl || 'webhook',
+      ...meta,
+      payload: { ok: result.ok, skipped: Boolean(result.skipped), detail: result.detail },
+    });
+    return c.json(result, result.ok || result.skipped ? 200 : 502);
   });
 
   router.get('/subscriptions', (c) => {
@@ -1173,6 +1300,80 @@ export function createAdminRoutes(
     }
   });
 
+  router.post('/subscriptions/:id/resend', async (c) => {
+    const subId = parsePositiveId(c.req.param('id'));
+    if (!subId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه اشتراک نامعتبر است.' } }, 400);
+    const sub = deps.subscriptionService.getById(subId);
+    if (!sub) return c.json({ error: { code: 'NOT_FOUND', message: 'اشتراک یافت نشد.' } }, 404);
+    const sent = await deps.notifierService.deliverSubscriptionToUser(
+      sub.userId,
+      {
+        orderId: sub.orderId,
+        productId: sub.productId,
+        label: sub.label,
+        subscriptionUrl: sub.subscriptionUrl,
+        providerKey: sub.providerKey,
+        isTrial: sub.isTrial,
+      },
+      '📦 اطلاعات اشتراک شما توسط پشتیبانی ارسال شد:',
+      undefined,
+      true,
+    );
+    if (sent) {
+      const meta = extractReqMeta(c, trustProxy);
+      deps.auditService.record({
+        adminUserId: c.get('admin').id,
+        action: 'subscription.resend',
+        targetType: 'subscription',
+        targetId: String(subId),
+        ...meta,
+      });
+    }
+    return c.json({ sent });
+  });
+
+  router.post('/subscriptions/:id/rollback-renewal', async (c) => {
+    if (!deps.instantDeliveryService) {
+      return c.json({ error: { code: 'UNAVAILABLE', message: 'سرویس تحویل آنی در دسترس نیست.' } }, 503);
+    }
+    const subId = parsePositiveId(c.req.param('id'));
+    if (!subId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه اشتراک نامعتبر است.' } }, 400);
+    try {
+      const res = await deps.instantDeliveryService.rollbackSubscriptionLastRenewal(
+        subId,
+        c.get('admin').id,
+        extractReqMeta(c, trustProxy),
+      );
+      return c.json(res);
+    } catch (err) {
+      if (err instanceof AppError) {
+        return c.json({ error: { code: err.code, message: err.message } }, err.status as 400 | 404 | 409 | 422);
+      }
+      return c.json(
+        { error: { code: 'ROLLBACK_FAILED', message: err instanceof Error ? scrubSecretString(err.message) : 'بازگردانی تمدید ناموفق بود.' } },
+        502,
+      );
+    }
+  });
+
+  router.get('/subscriptions/:id/qr', async (c) => {
+    const subId = parsePositiveId(c.req.param('id'));
+    if (!subId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه اشتراک نامعتبر است.' } }, 400);
+    const sub = deps.subscriptionService.getById(subId);
+    if (!sub || !sub.subscriptionUrl) {
+      return c.json({ error: { code: 'NOT_FOUND', message: 'لینک اشتراک یافت نشد.' } }, 404);
+    }
+    const png = await deps.subscriptionService.generateQrPngBuffer(sub.subscriptionUrl);
+    return new Response(new Uint8Array(png), {
+      status: 200,
+      headers: {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'no-store, private',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  });
+
   const resolveSanaeiSubAdapter = (subId: number) => {
     const sub = deps.subscriptionService.getById(subId);
     if (!sub) return null;
@@ -1366,6 +1567,7 @@ export function createAdminRoutes(
       detail.subscription,
       detail.order.orderType === 'renew' ? '🔄 اطلاعات اشتراک تمدیدشده شما:' : undefined,
       detail.order.id,
+      true,
     );
     return c.json({ sent });
   });
@@ -1429,12 +1631,212 @@ export function createAdminRoutes(
       statusParam === 'pending' || statusParam === 'approved' || statusParam === 'rejected'
         ? statusParam
         : undefined;
+    const instantFilterRaw = c.req.query('instantFilter');
+    const instantFilter =
+      instantFilterRaw === 'instant_pending' || instantFilterRaw === 'manual_pending'
+        ? instantFilterRaw
+        : undefined;
     const limit = Number(c.req.query('limit') ?? 100);
     const offset = Number(c.req.query('offset') ?? 0);
     const q = c.req.query('q') || undefined;
+    const rows = deps.receiptService.listReceipts(status, limit, offset, q, { instantFilter });
+    const enriched = rows.map((row) => ({
+      ...row,
+      duplicates: deps.receiptService.findDuplicateIndicators(row.receipt),
+    }));
     return c.json({
-      receipts: deps.receiptService.listReceipts(status, limit, offset, q),
+      receipts: enriched,
       counts: deps.receiptService.countByStatus(),
+    });
+  });
+
+  router.get('/receipts/:id/impact', (c) => {
+    const receiptId = parsePositiveId(c.req.param('id'));
+    if (!receiptId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه رسید نامعتبر است.' } }, 400);
+    if (deps.instantDeliveryService) {
+      const impact = deps.instantDeliveryService.computeReceiptImpact(receiptId);
+      if (!impact) return c.json({ error: { code: 'NOT_FOUND', message: 'رسید یافت نشد.' } }, 404);
+      return c.json({ impact });
+    }
+    const r = deps.receiptService.getById(receiptId);
+    if (!r) return c.json({ error: { code: 'NOT_FOUND', message: 'رسید یافت نشد.' } }, 404);
+    return c.json({
+      impact: {
+        receiptId: r.id,
+        purpose: r.purpose,
+        status: r.status,
+        instantProvisioned: r.instantProvisioned === 1,
+        provisionalWalletCreditToman: r.provisionalWalletCreditToman,
+        userWalletBalance: deps.userService.getById(r.userId)?.walletBalance ?? 0,
+        userInstantBlocked: false,
+        enforcementStatus: r.enforcementStatus,
+        duplicates: deps.receiptService.findDuplicateIndicators(r),
+        linkedOrder: null,
+        linkedSubscription: null,
+        downstreamWalletOrders: [],
+        savedEnforcement: null,
+      },
+    });
+  });
+
+  const enforceSchema = z.object({
+    mode: z.enum(['auto_revoke', 'manual_resolved']),
+    restrictUserInstant: z.boolean().optional(),
+    note: z.string().max(300).optional(),
+  });
+
+  router.post('/receipts/:id/enforce', async (c) => {
+    const receiptId = parsePositiveId(c.req.param('id'));
+    if (!receiptId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه رسید نامعتبر است.' } }, 400);
+    const body = await c.req.json().catch(() => null);
+    const parsed = enforceSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: { code: 'INVALID_PAYLOAD', message: 'درخواست اعمال وضعیت رسید نامعتبر است.' } }, 400);
+    }
+    const admin = c.get('admin');
+    const meta = extractReqMeta(c, trustProxy);
+    const existing = deps.receiptService.getById(receiptId);
+    if (!existing) return c.json({ error: { code: 'NOT_FOUND', message: 'رسید یافت نشد.' } }, 404);
+    if (existing.status !== 'rejected') {
+      return c.json({ error: { code: 'NOT_REJECTED', message: 'فقط رسیدهای ردشده قابل اعمال جبران یا بستن دستی هستند.' } }, 409);
+    }
+
+    if (parsed.data.mode === 'manual_resolved') {
+      deps.receiptService.markManualResolved(
+        receiptId,
+        admin.id,
+        parsed.data.note,
+        meta,
+      );
+      if (parsed.data.restrictUserInstant) {
+        deps.userService.setInstantDeliveryBlocked(
+          existing.userId,
+          true,
+          parsed.data.note || `Blocked on manual resolution of receipt #${receiptId}`,
+          admin.id,
+          meta,
+        );
+      }
+      return c.json({
+        ok: true,
+        receipt: deps.receiptService.getById(receiptId),
+      });
+    }
+
+    if (!deps.instantDeliveryService) {
+      return c.json({ error: { code: 'UNAVAILABLE', message: 'سرویس تحویل آنی در دسترس نیست.' } }, 503);
+    }
+    const enforcement = await deps.instantDeliveryService.enforceRejectedReceipt({
+      receiptId,
+      adminUserId: admin.id,
+      mode: 'auto_revoke',
+      restrictUserInstant: parsed.data.restrictUserInstant,
+      rejectionReason: parsed.data.note,
+      meta,
+    });
+    return c.json({
+      ok: true,
+      enforcement,
+      receipt: deps.receiptService.getById(receiptId),
+    });
+  });
+
+  const batchApproveSchema = z.object({
+    receiptIds: z.array(z.number().int().positive()).min(1).max(100),
+  });
+
+  router.post('/receipts/batch-approve', async (c) => {
+    const admin = c.get('admin');
+    const body = await c.req.json().catch(() => null);
+    const parsed = batchApproveSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: { code: 'INVALID_PAYLOAD', message: 'لیست شناسه‌های رسید نامعتبر است.' } }, 400);
+    }
+    const meta = extractReqMeta(c, trustProxy);
+    const uniqueIds = Array.from(new Set(parsed.data.receiptIds));
+    let approved = 0;
+    let skipped = 0;
+    let failed = 0;
+    const results: Array<{ receiptId: number; outcome: string; provisioningOutcome?: string }> = [];
+
+    for (const receiptId of uniqueIds) {
+      try {
+        const res = deps.receiptService.reviewReceipt({
+          receiptId,
+          decision: 'approved',
+          adminUserId: admin.id,
+          via: 'web',
+          ...meta,
+        });
+        if (res.outcome === 'already_processed' || !res.receipt) {
+          skipped += 1;
+          results.push({ receiptId, outcome: 'already_processed' });
+          continue;
+        }
+        approved += 1;
+        await deps.notifierService.syncReviewedReceiptMessages(
+          res.adminMessages,
+          res.receipt,
+          'approved',
+          'web',
+          admin.username,
+        );
+        if (res.receipt.purpose === 'wallet_topup') {
+          await deps.notifierService.notifyUserText(
+            res.receipt.userId,
+            `✅ رسید #${res.receipt.id} تایید نهایی شد و کیف پول شما شارژ گردید.`,
+          );
+        } else if (res.order && res.order.isProvisional === 1 && res.order.status === 'completed') {
+          await deps.notifierService.notifyUserText(
+            res.receipt.userId,
+            `✅ رسید #${res.receipt.id} تایید نهایی شد و سرویس شما به‌صورت قطعی فعال ماند.`,
+          );
+        }
+        let provisioningOutcome: string | undefined;
+        if (res.order && res.order.status === 'paid_provisioning') {
+          const prov = await deps.provisioningService.executeOrder(res.order.id);
+          provisioningOutcome = prov.outcome;
+          if (prov.outcome === 'completed') {
+            await deps.notifierService.deliverSubscriptionToUser(
+              res.order.userId,
+              prov.subscription,
+              res.order.orderType === 'renew'
+                ? '✅ رسید تایید و اشتراک شما تمدید شد.'
+                : '✅ رسید تایید و اشتراک شما فعال شد.',
+              res.order.id,
+            );
+          } else if (prov.outcome === 'failed') {
+            const failRes = await handlePaidOrderProvisionFailure(
+              {
+                orderService: deps.orderService,
+                notifierService: deps.notifierService,
+              },
+              {
+                order: prov.order,
+                failureKind: prov.failureKind,
+                reasonCode: prov.reasonCode,
+                error: prov.error,
+                source: 'web_receipt',
+                allowAutoRefund: true,
+              },
+            );
+            if (failRes.refunded) provisioningOutcome = 'refunded';
+          }
+        }
+        void deps.receiptArchiveService.archiveReceipt(res.receipt.id);
+        results.push({ receiptId, outcome: 'approved', provisioningOutcome });
+      } catch {
+        failed += 1;
+        results.push({ receiptId, outcome: 'failed' });
+      }
+    }
+
+    return c.json({
+      total: uniqueIds.length,
+      approved,
+      skipped,
+      failed,
+      results,
     });
   });
 
@@ -1465,6 +1867,14 @@ export function createAdminRoutes(
       return c.json({ error: { code: 'INVALID_PAYLOAD', message: 'داده‌های بررسی رسید نامعتبر است.' } }, 400);
     }
 
+    const meta = extractReqMeta(c, trustProxy);
+    const settings = deps.settingsService.getAll();
+    const effectiveEnforcement = parsed.data.enforcementMode ?? 'auto_revoke';
+    const shouldRestrict =
+      parsed.data.decision === 'rejected'
+        ? (parsed.data.restrictUserInstant ?? settings.instant_delivery_auto_restrict_on_reject)
+        : false;
+
     let res: ReturnType<typeof deps.receiptService.reviewReceipt>;
     try {
       res = deps.receiptService.reviewReceipt({
@@ -1474,7 +1884,9 @@ export function createAdminRoutes(
         via: 'web',
         rejectionReason: parsed.data.rejectionReason,
         approvedAmountToman: parsed.data.approvedAmountToman,
-        ...extractReqMeta(c, trustProxy),
+        enforcementMode: effectiveEnforcement,
+        restrictUserInstant: shouldRestrict,
+        ...meta,
       });
     } catch (err) {
       if (err instanceof AppError) {
@@ -1490,6 +1902,7 @@ export function createAdminRoutes(
       return c.json({ outcome: 'already_processed' }, 409);
     }
 
+    let enforcement: Record<string, unknown> | undefined;
     if (res.receipt) {
       await deps.notifierService.syncReviewedReceiptMessages(
         res.adminMessages,
@@ -1499,20 +1912,57 @@ export function createAdminRoutes(
         admin.username,
       );
 
+      const admCfg = deps.settingsService.getAll();
+      const admCurr = escapeTelegramHtml(admCfg.currency_label?.trim() || 'تومان');
       if (res.underpaid && res.receipt.approvedAmountToman) {
-        await deps.notifierService.notifyUserText(
-          res.receipt.userId,
-          `💳 رسید #${res.receipt.id} با مبلغ تعدیل‌شده <b>${res.receipt.approvedAmountToman.toLocaleString('fa-IR')} تومان</b> تایید و به کیف پول شما واریز شد (به دلیل کمتر بودن از مبلغ سفارش، سفارش ثبت نشد).`,
-        );
+        const shortfall = res.provisionalUnderpaidShortfallToman ?? 0;
+        const msg =
+          shortfall > 0
+            ? `⚠️ رسید #${res.receipt.id} با مبلغ تعدیل‌شده <b>${res.receipt.approvedAmountToman.toLocaleString('fa-IR')} ${admCurr}</b> تایید شد؛ به دلیل فعال بودن سرویس تحویل‌آنی، مبلغ موجود کسر و <b>${shortfall.toLocaleString('fa-IR')} ${admCurr}</b> کسری برای پیگیری ثبت گردید.`
+            : `💳 رسید #${res.receipt.id} با مبلغ تعدیل‌شده <b>${res.receipt.approvedAmountToman.toLocaleString('fa-IR')} ${admCurr}</b> تایید و به کیف پول شما واریز شد (به دلیل کمتر بودن از مبلغ سفارش، سفارش ثبت نشد).`;
+        await deps.notifierService.notifyUserText(res.receipt.userId, msg);
       } else if (parsed.data.decision === 'rejected') {
+        let enforceMsg = '';
+        if (deps.instantDeliveryService && res.receipt.instantProvisioned === 1) {
+          const enf = await deps.instantDeliveryService.enforceRejectedReceipt({
+            receiptId: res.receipt.id,
+            adminUserId: admin.id,
+            mode: effectiveEnforcement,
+            restrictUserInstant: shouldRestrict,
+            rejectionReason: parsed.data.rejectionReason,
+            meta,
+          });
+          enforcement = enf as unknown as Record<string, unknown>;
+          if (enf.disabledSubscriptionIds.length > 0 || enf.rolledBackSubscriptionIds.length > 0) {
+            enforceMsg = '\n⛔ سرویس موقت غیرفعال/برگردانده شد.';
+          }
+          if (enf.clawedBackWalletToman > 0) {
+            enforceMsg += `\n💳 مبلغ ${enf.clawedBackWalletToman.toLocaleString('fa-IR')} ${admCurr} اعتبار تاییدنشده از کیف پول کسر شد.`;
+          }
+        }
+        const rawReject = (admCfg.bot_texts.receipt_rejected_default || '❌ رسید #{receiptId} رد شد.')
+          .replace(/\{receiptId\}/g, String(res.receipt.id));
         await deps.notifierService.notifyUserText(
           res.receipt.userId,
-          `❌ رسید #${res.receipt.id} رد شد.${res.receipt.rejectionReason ? `\nدلیل: ${escapeTelegramHtml(res.receipt.rejectionReason)}` : ''}`,
+          `${escapeTelegramHtml(rawReject)}${res.receipt.rejectionReason ? `\nدلیل: ${escapeTelegramHtml(res.receipt.rejectionReason)}` : ''}${enforceMsg}`,
         );
       } else if (res.receipt.purpose === 'wallet_topup') {
+        const rawTopupOk = (
+          admCfg.bot_texts.receipt_approved_topup ||
+          '✅ رسید #{receiptId} تایید نهایی شد و کیف پول شما شارژ گردید.'
+        ).replace(/\{receiptId\}/g, String(res.receipt.id));
         await deps.notifierService.notifyUserText(
           res.receipt.userId,
-          `✅ رسید #${res.receipt.id} تایید شد و کیف پول شما شارژ گردید.`,
+          escapeTelegramHtml(rawTopupOk),
+        );
+      } else if (res.order && res.order.isProvisional === 1 && res.order.status === 'completed') {
+        const rawOrderOk = (
+          admCfg.bot_texts.receipt_approved_instant_order ||
+          '✅ رسید #{receiptId} تایید نهایی شد و سرویس شما به‌صورت قطعی فعال ماند.'
+        ).replace(/\{receiptId\}/g, String(res.receipt.id));
+        await deps.notifierService.notifyUserText(
+          res.receipt.userId,
+          escapeTelegramHtml(rawOrderOk),
         );
       }
     }
@@ -1564,8 +2014,10 @@ export function createAdminRoutes(
     return c.json({
       outcome: res.outcome,
       underpaid: res.underpaid,
-      receipt: res.receipt,
+      provisionalUnderpaidShortfallToman: res.provisionalUnderpaidShortfallToman ?? 0,
+      receipt: deps.receiptService.getById(receiptId) ?? res.receipt,
       provisioningOutcome,
+      enforcement,
     });
   });
 
@@ -1667,6 +2119,7 @@ export function createAdminRoutes(
         trafficGb: v.trafficGb,
         durationDays: v.durationDays,
         priceToman: v.priceToman,
+        costPriceToman: v.costPriceToman,
         upstreamParams: v.solidlayerParams,
         sortOrder: v.sortOrder,
         isActive: v.isActive,
@@ -1819,7 +2272,9 @@ export function createAdminRoutes(
       filterRaw === 'bot_blocked' ||
       filterRaw === 'has_pending_ticket' ||
       filterRaw === 'zero_orders' ||
-      filterRaw === 'trial_no_purchase'
+      filterRaw === 'trial_no_purchase' ||
+      filterRaw === 'instant_blocked' ||
+      filterRaw === 'has_rejected_receipt'
         ? filterRaw
         : 'all';
     const minBalanceRaw = c.req.query('minBalance');
@@ -1937,9 +2392,35 @@ export function createAdminRoutes(
     if (!userId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه کاربر نامعتبر است.' } }, 400);
     const user = deps.userService.getById(userId);
     if (!user) return c.json({ error: { code: 'NOT_FOUND', message: 'کاربر یافت نشد.' } }, 404);
-    const subscriptions = await deps.subscriptionService.listUserSubscriptions(userId);
+    const subscriptions = (await deps.subscriptionService.listUserSubscriptions(userId)).map((sub) => {
+      const reg = deps.registry.has(sub.providerKey) ? deps.registry.get(sub.providerKey) : null;
+      const adapterType = reg?.capabilities.adapterType ?? '';
+      return {
+        ...sub,
+        canDisable: Boolean(reg),
+        canResetUsage: Boolean(reg),
+        canRevoke: Boolean(sub.supportsResetLink),
+        canUpdateLimits: Boolean(reg),
+        isSanaei: adapterType === 'sanaei',
+      };
+    });
     const transactions = deps.walletService.listTransactions(userId, 50, 0);
-    const orders = deps.orderService.listByUser(userId, 50);
+    const rawOrders = deps.orderService.listByUser(userId, 50);
+    const orders = rawOrders.map((o) => {
+      let canRollbackRenewal = false;
+      if (o.orderType === 'renew' && o.status === 'completed' && o.renewalCheckpointJson) {
+        try {
+          const cp = JSON.parse(o.renewalCheckpointJson) as { targetSubId?: number; applied?: boolean; rolledBack?: boolean };
+          canRollbackRenewal = Boolean(cp.applied && !cp.rolledBack && cp.targetSubId);
+        } catch {
+          canRollbackRenewal = false;
+        }
+      }
+      return {
+        ...o,
+        canRollbackRenewal,
+      };
+    });
     const receipts = deps.receiptService.listByUser(userId, 50);
     const hasActiveTrial = deps.trialService.hasActiveClaim(userId);
     const msgPage = deps.userMessageService?.listByUser(userId, 50, 0) ?? {
@@ -1948,7 +2429,7 @@ export function createAdminRoutes(
     };
     const tgAdmins = deps.telegramAdminService?.listAdmins() ?? [];
     const telegramAdminRecord = tgAdmins.find((a) => a.telegramUserId === userId && a.isActive === 1) ?? null;
-    const completedPaid = orders.filter(
+    const completedPaid = rawOrders.filter(
       (o) =>
         o.status === 'completed' &&
         (o.orderType === 'purchase' || o.orderType === 'renew') &&
@@ -1967,11 +2448,40 @@ export function createAdminRoutes(
         totalSpentToman,
         averagePurchaseToman:
           completedPaid.length > 0 ? Math.round(totalSpentToman / completedPaid.length) : 0,
+        approvedReceiptsCount: receipts.filter((r) => r.status === 'approved').length,
+        rejectedReceiptsCount: receipts.filter((r) => r.status === 'rejected').length,
+        pendingInstantCount: receipts.filter((r) => r.status === 'pending' && r.instantProvisioned === 1).length,
+        manualPendingCount: receipts.filter((r) => r.enforcementStatus === 'manual_pending').length,
       },
       hasActiveTrial,
       messages: msgPage.messages,
       messagesTotal: msgPage.total,
     });
+  });
+
+  const instantTrustSchema = z.object({
+    blocked: z.boolean(),
+    note: z.string().max(300).nullable().optional(),
+  });
+
+  router.patch('/users/:id/instant-trust', async (c) => {
+    const userId = parsePositiveId(c.req.param('id'));
+    if (!userId) return c.json({ error: { code: 'INVALID_ID', message: 'شناسه کاربر نامعتبر است.' } }, 400);
+    const body = await c.req.json().catch(() => null);
+    const parsed = instantTrustSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: { code: 'INVALID_PAYLOAD', message: 'مقادیر اعتماد تحویل آنی نامعتبر است.' } }, 400);
+    }
+    const updated = deps.userService.setInstantDeliveryBlocked(
+      userId,
+      parsed.data.blocked,
+      parsed.data.note ?? null,
+      c.get('admin').id,
+      extractReqMeta(c, trustProxy),
+    );
+    return updated
+      ? c.json({ user: updated })
+      : c.json({ error: { code: 'NOT_FOUND', message: 'کاربر یافت نشد.' } }, 404);
   });
 
   router.get('/users/:id/messages', (c) => {
@@ -2259,7 +2769,7 @@ export function createAdminRoutes(
 
   router.post('/settings/channels/:kind/verify', async (c) => {
     const kind = c.req.param('kind');
-    if (kind !== 'archive' && kind !== 'alerts') {
+    if (kind !== 'archive' && kind !== 'alerts' && kind !== 'forced_join') {
       return c.json({ error: { code: 'INVALID_CHANNEL_KIND', message: 'نوع کانال نامعتبر است.' } }, 400);
     }
     const body = (await c.req.json().catch(() => null)) as { chatId?: string } | null;
@@ -2315,6 +2825,16 @@ export function createAdminRoutes(
           ...(sameChat ? curAlerts : {}),
           ...incoming,
           lastError: sameChat && incoming.lastError === undefined ? curAlerts.lastError : incoming.lastError ?? null,
+        });
+      }
+      if (body.forced_join_channel) {
+        const curForced = deps.settingsService.getAll().forced_join_channel;
+        const incoming = body.forced_join_channel as Record<string, unknown>;
+        const sameChat = String(incoming.chatId ?? '').trim() === curForced.chatId.trim() && curForced.chatId.trim() !== '';
+        body.forced_join_channel = channelConfigSchema.parse({
+          ...(sameChat ? curForced : {}),
+          ...incoming,
+          lastError: sameChat && incoming.lastError === undefined ? curForced.lastError : incoming.lastError ?? null,
         });
       }
     }
@@ -2679,6 +3199,7 @@ export function createAdminRoutes(
       | 'admin_credit'
       | 'admin_debit'
       | 'referral_commission'
+      | 'fraud_clawback'
       | undefined;
     const userIdRaw = Number(c.req.query('userId'));
     const userId = Number.isInteger(userIdRaw) && userIdRaw > 0 ? userIdRaw : undefined;

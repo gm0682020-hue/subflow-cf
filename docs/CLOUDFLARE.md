@@ -35,7 +35,7 @@ Upstream SubFlow uses Node `better-sqlite3` with WAL journals and synchronous tr
 - **Atomic Transactions (`transactionSync`):** Wraps multi-step wallet debits, card pool rotations, order state transitions, and snapshot restores in `ctx.storage.transactionSync(...)`.
 - **`.changes` Parity:** Tracks `rowsWritten` from Cloudflare's SQLite cursor across raw `.prepare().run()` calls and Drizzle ORM mutations so optimistic locking and atomic balance guards behave identically.
 - **SQLite Auth/PRAGMA Compatibility:** Intercepts unsupported `PRAGMA` statements on Workers SQLite (`SQLITE_AUTH` safety) and filters internal `_cf_*` tables from schema/table diagnostics.
-- **Bundled Migrations & Immutability Triggers:** All SQL migrations (`0000`–`0013` plus `0014_cloudflare_storage.sql`) are imported as bundled strings via Wrangler `Text` module rules (`*.sql`), preserving foreign keys, `CHECK` constraints, and `audit_logs` immutability triggers (`BEFORE UPDATE` / `BEFORE DELETE`).
+- **Bundled Migrations & Immutability Triggers:** All SQL migrations (`0000`–`0013`, edge storage additions in `0014_cloudflare_storage.sql`, and instant-delivery/trust schema `0015_instant_delivery_trust_clawback.sql`) are imported as bundled strings via Wrangler `Text` module rules (`*.sql`), preserving foreign keys, `CHECK` constraints, and `audit_logs` immutability triggers (`BEFORE UPDATE` / `BEFORE DELETE`).
 
 ### Edge Persistence Schema Additions (`0014_cloudflare_storage.sql`)
 1. `receipt_blobs`: Stores validated payment receipt image bytes (JPEG/PNG/WEBP magic-byte verified), MIME type, byte length, and SHA-256 checksum inside DO SQLite.

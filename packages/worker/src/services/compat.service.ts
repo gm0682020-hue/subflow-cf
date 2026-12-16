@@ -187,8 +187,8 @@ export class CompatService {
 
     return {
       architecture: 'cloudflare-do-sqlite',
-      schemaVersion: '0014_cloudflare_storage',
-      coreSchemaVersion: '0013_pre_purchase_messages',
+      schemaVersion: '0015_instant_delivery_trust_clawback',
+      coreSchemaVersion: '0015_instant_delivery_trust_clawback',
       migrationsCount,
       r2Enabled: this.receiptStorage.hasR2,
       receipts: {

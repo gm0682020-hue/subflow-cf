@@ -3,6 +3,7 @@
 > **Language / زبان:** **English** | [**🇮🇷 مستندات کامل فارسی (README.fa.md)**](./README.fa.md)
 
 [![Persian README](https://img.shields.io/badge/Docs-%D9%81%D8%A7%D8%B1%D8%B3%DB%8C%20(README.fa.md)-0f766e)](./README.fa.md)
+[![Release v1.2.1-cf.1](https://img.shields.io/badge/Release-v1.2.1--cf.1-111827)](./CHANGELOG.md)
 [![Cloudflare Workers](https://img.shields.io/badge/Runtime-Cloudflare%20Workers%20%2B%20DO%20SQLite-F38020?logo=cloudflare&logoColor=white)](#architecture-vps-vs-cloudflare-edge)
 [![Cloudflare Pages](https://img.shields.io/badge/Frontend-Workers%20Assets%20%7C%20Cloudflare%20Pages-F38020?logo=cloudflarepages&logoColor=white)](#deployment-options)
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22.0.0-339933?logo=node.js&logoColor=white)](#local-development)
@@ -17,6 +18,7 @@ Edge-native rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-publ
 ## Core Capabilities
 
 - **Zero-VPS Serverless Core (`SubFlowCoreDO`):** Executes the complete Hono API, Telegram Webhook Bot (`grammy`), atomic SQLite wallet ledger, card pool rotation, promo engine, receipt storage, provisioning assurance, and web `/setup` inside a SQLite-backed Durable Object (`new_sqlite_classes`).
+- **Full `v1.2.1` Upstream Parity (`0015` Schema):** Includes default **Instant Delivery** on receipt upload across purchases and renewals (`renewalCheckpointJson`), **Auto-Revoke** with non-negative `fraud_clawback`, **Soft Reject**, duplicate SHA-256 receipt blocking, clickable **360° User Command Drawer (`Ctrl+K`)**, dedicated **Financial Reports**, 6-group redesigned Web Admin with offline **`Vazirmatn`** (`400–700`, `tabular-nums`) and bespoke artwork, plus **28+ editable `bot_texts`**, enforced `forced_join_enabled`, and `@subflow/compat` bidirectional VPS ↔ Cloudflare conversion.
 - **Multi-Panel & Custom REST Engine:** Full compatibility with **SolidLayer**, **PasarGuard**, **MH-Sanaei (`3x-ui`)**, and **Custom HTTP (`custom_http`)** adapters, including circuit breakers, automatic retries, quota/link synchronization, and SSRF protection.
 - **Zero-Leak Mini App & Bilingual Web Admin (`FA/EN`):**
   - Preact Mini App (`<= 45 KB` Brotli entry budget) with zero upstream protocol names, brand leakage, inline styles, or third-party CDNs in unauthenticated bundles.
@@ -33,7 +35,7 @@ Edge-native rebuild of **[SubFlow](https://github.com/gm0682020-hue/subflow-publ
 | **Component** | **Upstream VPS (`subflow-public`)** | **Cloudflare Edition (`subflow-cf`)** |
 | :--- | :--- | :--- |
 | **Database & Transactions** | `better-sqlite3` (`WAL`, `BEGIN IMMEDIATE`) | **Durable Object SQLite** (`ctx.storage.sql` + `transactionSync` + `.changes` adapter) |
-| **Migrations & Triggers** | Drizzle `0000`–`0013` on disk `.db` | Drizzle `0000`–`0014` bundled via Wrangler `Text` rules with triggers intact |
+| **Migrations & Triggers** | Drizzle `0000`–`0014` on disk `.db` | Drizzle `0000`–`0015` (`0014_cloudflare_storage` + `0015_instant_delivery_trust_clawback`) bundled via Wrangler `Text` rules with triggers intact |
 | **Receipt Images** | Local disk `RECEIPTS_DIR` (`chmod 600`) | DO SQLite `receipt_blobs` (with optional **Cloudflare R2** async mirroring) |
 | **Backups & Restore** | `.db` file backup & swap scheduler | Atomic compressed `.subflow.json.gz` snapshot export, Telegram archive & single-tx restore |
 | **Background Loops** | `setInterval` (20s / 30m) + `systemd` timers | **DO `alarm()`** + **Cron Triggers** (`* * * * *`) + 15-msg cooperative broadcast batching |

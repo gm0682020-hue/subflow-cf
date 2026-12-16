@@ -1,6 +1,6 @@
 {
   "name": "@subflow/compat",
-  "version": "1.1.1-cf.2",
+  "version": "1.2.1-cf.1",
   "description": "Bidirectional database converter, schema translator, and compatibility bridge between SubFlow VPS SQLite and Cloudflare Durable Objects SQLite",
   "license": "MIT",
   "author": "mamad pour",

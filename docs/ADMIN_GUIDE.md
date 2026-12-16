@@ -29,16 +29,17 @@ Inside **Panels & APIs**, operators can add, clone, pause (Kill Switch), and liv
 
 ## 3. Financial Overview, P&L & Receipt Processing
 
-- **Sales & P&L Analytics (`Overview`):** Calculates gross sales, estimated upstream cost (`costPriceToman`), promo discounts, referral commissions, and net profit — separating customer purchases from internal/admin test provisions.
-- **Deposit Receipts (`Receipts`):** High-speed lightbox with zoom and rotation controls reading receipts directly from DO SQLite (`receipt_blobs`) or R2 fallback. Approve full amounts, adjust partial deposits, or reject with preset/custom reasons.
+- **Sales, P&L & Financial Reports (`Overview` / `Financial Reports`):** Calculates gross sales, estimated upstream cost (`costPriceToman`), promo discounts, referral commissions, and net profit — separating customer purchases from internal/admin test provisions.
+- **Deposit Receipts & Instant Delivery (`Receipts`):** High-speed lightbox with zoom/rotation reading receipts from DO SQLite (`receipt_blobs`) or R2 fallback, duplicate SHA-256 indicators, instant-delivery **Auto-Revoke** (with non-negative `fraud_clawback`) or **Soft Reject**, full approvals, and underpayment adjustments.
 - **Transactions Split & Safe Delete:** Separates external deposits/top-ups from internal wallet debits/purchases, supports CSV export, and provides audited transaction removal with optional wallet balance adjustment.
-- **Catalog & Bulk Pricing (`Catalog`):** Define products, durations, traffic limits, upstream panel targets, pre-purchase notices (`prePurchaseMessageFa`), multiplier notes, and preview bulk percentage price updates before applying.
+- **Catalog, Margin Calculator & Bulk Pricing (`Catalog`):** Define products, durations, traffic limits, net profit margin preview, 1-click 30d preset plans, upstream panel targets, pre-purchase notices (`prePurchaseMessageFa`), multiplier notes, and bulk percentage price previews.
 
 ---
 
 ## 4. Customers, Subscriptions, Trials & Marketing
 
-- **Users & Configs:** Search/filter subscribers, inspect `user_messages` delivery logs, apply bulk wallet adjustments, extend quotas/durations, revoke/rotate links, or reset usage counters.
+- **360° User Command Drawer (`Users & Configs`, `Ctrl+K`):** Click any subscriber badge across tabs to review receipts, toggle/reset/resend configs, rollback renewals, adjust balances, inspect `user_messages`, or promote/demote Telegram admins.
+- **Full Editable Bot Texts & Enforced Toggles (`Bot Texts`):** Search, filter, and reset 28+ customer-facing bot messages (`forced_join_*`, `payment_methods_disabled`, `trial_*`, `reminder_*`, `receipt_*`, etc.) while enforcing `forced_join_enabled` and payment toggles live.
 - **Per-Provider Free Trials:** Configure global per-user trial limits plus independent per-panel rules (quotas, volume, days, labels, target service).
 - **Referral System & Promo Codes:** Set global or per-referrer commission percentages (first deposit or recurring) and issue promo codes restricted by user, referrer, first-order status, or product.
 - **Cooperative Broadcast Campaigns:** Compose Telegram HTML broadcasts with live safety preview; Durable Object Alarms dispatch batches of **15 messages per tick** reliably across Cloudflare execution limits.

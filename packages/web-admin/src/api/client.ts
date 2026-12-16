@@ -31,6 +31,7 @@ export interface AdminUiCopy {
   statusFeedback: Record<'saving' | 'loading' | 'processing' | 'savedOk' | 'actionOk', string>;
   tabs: Record<
     | 'overview'
+    | 'reports'
     | 'orders'
     | 'receipts'
     | 'transactions'
@@ -45,7 +46,18 @@ export interface AdminUiCopy {
     | 'docs',
     string
   >;
-  navGroups: Record<'overview' | 'catalogUsers' | 'infraGrowth' | 'system' | 'menuToggle', string>;
+  navGroups: Record<
+    | 'overview'
+    | 'finance'
+    | 'customers'
+    | 'store'
+    | 'infra'
+    | 'catalogUsers'
+    | 'infraGrowth'
+    | 'system'
+    | 'menuToggle',
+    string
+  >;
   common: Record<
     | 'closeModal'
     | 'selectAll'
@@ -69,7 +81,19 @@ export interface AdminUiCopy {
     | 'disable'
     | 'refresh'
     | 'noData'
-    | 'loadMoreBtn',
+    | 'loadMoreBtn'
+    | 'openDrawer'
+    | 'copy'
+    | 'copied'
+    | 'exportCsv'
+    | 'quickFindPlaceholder'
+    | 'unitGb'
+    | 'unitOf'
+    | 'unitDay'
+    | 'unitHour'
+    | 'compactThousand'
+    | 'compactMillion'
+    | 'noChartData',
     string
   >;
   metrics: Record<
@@ -129,6 +153,25 @@ export interface AdminUiCopy {
     | 'backupRestoreConfirmUpload'
     | 'backupRestoreDonePrefix'
     | 'backupRestoreColAction'
+    | 'cfBridgeTitle'
+    | 'cfBridgeDesc'
+    | 'cfBridgeRowsLabel'
+    | 'cfBridgeReceiptsLabel'
+    | 'cfBridgeExportBtn'
+    | 'cfBridgeIncludeReceipts'
+    | 'cfBridgeImportLabel'
+    | 'cfBridgeImportBtn'
+    | 'cfBridgeDirectTitle'
+    | 'cfBridgePushBtn'
+    | 'cfBridgePullBtn'
+    | 'cfBridgeCliHint'
+    | 'cfBridgeMissingFields'
+    | 'cfBridgeConfirmImport'
+    | 'cfBridgeConfirmPush'
+    | 'cfBridgeConfirmPull'
+    | 'cfBridgeImportDone'
+    | 'cfBridgePushDone'
+    | 'cfBridgePullDone'
     | 'assuranceRunBtn'
     | 'chartsRevenueTitle'
     | 'chartsUsersTitle'
@@ -179,6 +222,15 @@ export interface AdminUiCopy {
     | 'setupBannerTitle'
     | 'setupBannerSubtitle'
     | 'setupBannerBtn'
+    | 'provisionalPending'
+    | 'expiringSoon24h'
+    | 'highUsage85'
+    | 'rejectedReceipts7d'
+    | 'manualPendingAlerts'
+    | 'fraudClawbackLabel'
+    | 'actionQueueTitle'
+    | 'actionQueueEmpty'
+    | 'viewAllBtn'
     | 'compatTitle'
     | 'compatDesc'
     | 'compatExportBtn'
@@ -273,6 +325,8 @@ export interface AdminUiCopy {
     deleteConfirmTitle: string;
     deleteAdjustBalanceCheck: string;
     deletedOk: string;
+    quickAdjustTitle: string;
+    totalClawbacks: string;
     types: Record<string, string>;
   };
   panels: {
@@ -364,6 +418,9 @@ export interface AdminUiCopy {
     optionalSectionTitle: string;
     sanaeiOptionalTitle: string;
     adapterSummaries: Record<string, string>;
+    stepConnTitle?: string;
+    stepAdapterTitle?: string;
+    stepAdvancedTitle?: string;
   };
   receipts: {
     pending: string;
@@ -402,6 +459,25 @@ export interface AdminUiCopy {
     underpaidSavedMsg: string;
     approvedMsg: string;
     rejectedMsg: string;
+    filterInstantPending: string;
+    filterManualPending: string;
+    instantBadge: string;
+    duplicateWarning: string;
+    duplicateMatchesLabel: string;
+    impactTitle: string;
+    impactProvisionalOrder: string;
+    impactProvisionalSub: string;
+    impactWalletCredit: string;
+    impactDownstreamOrders: string;
+    rejectAutoRevokeBtn: string;
+    rejectSoftManualBtn: string;
+    restrictUserInstantCheck: string;
+    enforceAutoBtn: string;
+    enforceResolvedBtn: string;
+    batchApproveBtn: string;
+    batchApproveConfirm: string;
+    batchApprovedMsg: string;
+    enforcementStatuses: Record<'none' | 'auto_revoked' | 'manual_pending' | 'manual_resolved', string>;
     archiveStatuses: Record<'not_queued' | 'disabled' | 'pending' | 'archived' | 'failed', string>;
   };
   monitoring: Record<
@@ -441,6 +517,7 @@ export interface AdminUiCopy {
     | 'modeSingleManual'
     | 'modeRoundRobin'
     | 'modeRandom'
+    | 'modeLeastDailyVolume'
     | 'activeCardLabel'
     | 'firstActiveFallback'
     | 'colLabel'
@@ -535,7 +612,20 @@ export interface AdminUiCopy {
     | 'prePurchaseMessageLabel'
     | 'prePurchaseMessageTip'
     | 'deliveryMessageLabel'
-    | 'deliveryMessageTip',
+    | 'deliveryMessageTip'
+    | 'allowInstantDeliveryLabel'
+    | 'duplicateVariantBtn'
+    | 'zeroCostWarningBadge'
+    | 'profitCol'
+    | 'selectAllOptionsBtn'
+    | 'clearOptionsBtn'
+    | 'reloadOptionsBtn'
+    | 'sampleQuoteLabel'
+    | 'calcFromProductBtn'
+    | 'quickPresetsTitle'
+    | 'quickPresetsBtn'
+    | 'marginPresetBtnPrefix'
+    | 'customSectionTitle',
     string
   >;
   users: {
@@ -611,6 +701,16 @@ export interface AdminUiCopy {
     filterActiveSubs: string;
     filterZeroOrders: string;
     filterTrialNoPurchase: string;
+    filterInstantBlocked: string;
+    filterHasRejectedReceipt: string;
+    colTrust: string;
+    instantAllowedBadge: string;
+    instantBlockedBadge: string;
+    toggleInstantBlockBtn: string;
+    toggleInstantUnblockBtn: string;
+    trustNotePlaceholder: string;
+    drawerTitle: string;
+    drawerTabs: Record<'receipts' | 'subs' | 'wallet' | 'orders' | 'tools', string>;
     minBalanceLabel: string;
     minSpentLabel: string;
     sortByLabel: string;
@@ -707,6 +807,31 @@ export interface AdminUiCopy {
     tgRefreshStatusBtn: string;
     tgSendTestAlertBtn: string;
     tgTestAlertOk: string;
+    groupTabs: Record<'setup' | 'payments' | 'rules' | 'texts' | 'system', string>;
+    unsavedBanner: string;
+    discardBtn: string;
+    saveAllBtn: string;
+    registerWebhookBtn: string;
+    instantTitle: string;
+    instantEnabledLabel: string;
+    instantPurchaseLabel: string;
+    instantRenewLabel: string;
+    instantTopupLabel: string;
+    instantMaxPendingLabel: string;
+    instantMaxAmountLabel: string;
+    instantBlockDupLabel: string;
+    instantAutoRestrictLabel: string;
+    paymentMethodsTitle: string;
+    paymentCardEnabledLabel: string;
+    paymentWalletEnabledLabel: string;
+    forcedJoinTitle: string;
+    forcedJoinEnabledLabel: string;
+    remindersHoursLabel: string;
+    referralPendingNoticeLabel: string;
+    textsSearchPlaceholder: string;
+    textsResetDefaultBtn: string;
+    instantDeliveryNoticeLabel: string;
+    receiptSoftRejectedNoticeLabel: string;
     saveSettings: string;
     testConnection: string;
     cardNumber: string;
@@ -828,6 +953,14 @@ export interface AdminUiCopy {
       replacement: string;
     };
     botMenuItems: Array<{ key: string; label: string; example: string }>;
+    botTextsCategories?: Record<'all' | 'general' | 'checkout' | 'walletReceipts' | 'renewTrial' | 'menus', string>;
+    extraBotTexts?: Array<{
+      key: string;
+      label: string;
+      example: string;
+      category: 'general' | 'checkout' | 'walletReceipts' | 'renewTrial';
+      rows?: number;
+    }>;
   };
   security: Record<
     | 'totpTitle'
@@ -849,7 +982,12 @@ export interface AdminUiCopy {
     | 'confirmPasswordLabel'
     | 'changePasswordBtn'
     | 'passwordChangedOk'
-    | 'passwordMismatch',
+    | 'passwordMismatch'
+    | 'loginAttemptsTitle'
+    | 'colUsername'
+    | 'colOutcome'
+    | 'attemptSuccess'
+    | 'attemptFailed',
     string
   >;
   audit: Record<
@@ -1160,7 +1298,13 @@ export interface AdminUiCopy {
     | 'sanaeiBlockedTag'
     | 'sanaeiActiveTag'
     | 'sanaeiUsageHistoryTitle'
-    | 'sanaeiLifetimeTotalLabel',
+    | 'sanaeiLifetimeTotalLabel'
+    | 'resendBtn'
+    | 'resendOk'
+    | 'rollbackRenewalBtn'
+    | 'rollbackRenewalConfirm'
+    | 'rollbackRenewalOk'
+    | 'qrBtn',
     string
   > & {
     statuses: Record<string, string>;
@@ -1346,10 +1490,65 @@ export interface SystemLogEntry {
   createdAt: number;
 }
 
+export interface ReceiptImpactSummary {
+  receiptId: number;
+  purpose: 'wallet_topup' | 'order_payment';
+  status: string;
+  instantProvisioned: boolean;
+  provisionalWalletCreditToman: number;
+  userWalletBalance: number;
+  userInstantBlocked: boolean;
+  enforcementStatus: string;
+  duplicates: {
+    duplicateImageReceiptIds: number[];
+    duplicateRefReceiptIds: number[];
+    hasDuplicate: boolean;
+  };
+  linkedOrder: {
+    id: number;
+    orderType: string;
+    status: string;
+    amountToman: number;
+    isProvisional: boolean;
+    canRollbackRenewal: boolean;
+  } | null;
+  linkedSubscription: {
+    id: number;
+    providerKey: string;
+    upstreamId: string;
+    label: string;
+    status: string;
+    usedBytes: number;
+    totalBytes: number;
+    expiresAtMs: number | null;
+    supersededBySubscriptionId: number | null;
+  } | null;
+  downstreamWalletOrders: Array<{
+    orderId: number;
+    orderType: string;
+    amountToman: number;
+    status: string;
+    subscriptionId: number | null;
+    subscriptionStatus: string | null;
+  }>;
+  savedEnforcement: Record<string, unknown> | null;
+}
+
+export interface EnforceRejectedResult {
+  enforcementStatus: 'auto_revoked' | 'manual_pending';
+  disabledSubscriptionIds: number[];
+  rolledBackSubscriptionIds: number[];
+  clawedBackWalletToman: number;
+  remainingUnrecoveredToman: number;
+  ambiguousReasons: string[];
+  errors: string[];
+}
+
 export interface AdminReceiptRow {
   receipt: {
     id: number;
     userId: number;
+    orderId?: number | null;
     purpose: 'wallet_topup' | 'order_payment';
     amountToman: number;
     approvedAmountToman?: number | null;
@@ -1358,6 +1557,11 @@ export interface AdminReceiptRow {
     referenceCode: string | null;
     rejectionReason?: string | null;
     imagePath: string | null;
+    imageSha256?: string | null;
+    instantProvisioned?: number;
+    provisionalWalletCreditToman?: number;
+    enforcementStatus?: 'none' | 'auto_revoked' | 'manual_pending' | 'manual_resolved';
+    enforcementSummaryJson?: string | null;
     status: 'pending' | 'approved' | 'rejected';
     archiveStatus: 'not_queued' | 'disabled' | 'pending' | 'archived' | 'failed';
     archiveChannelId: string | null;
@@ -1369,12 +1573,19 @@ export interface AdminReceiptRow {
   username: string | null;
   firstName: string | null;
   walletBalance?: number;
+  instantDeliveryBlocked?: number;
   orderType?: string | null;
   orderProviderKey?: string | null;
   orderDays?: number | null;
   orderGb?: number | null;
   orderDesiredUsername?: string | null;
   orderStatus?: string | null;
+  orderIsProvisional?: number | null;
+  duplicates?: {
+    duplicateImageReceiptIds: number[];
+    duplicateRefReceiptIds: number[];
+    hasDuplicate: boolean;
+  };
 }
 
 export interface AdminSubscriptionRow {
@@ -1460,6 +1671,7 @@ export interface AdminProduct {
   providerConfig: Record<string, unknown>;
   prePurchaseMessageFa?: string;
   deliveryMessageFa?: string;
+  allowInstantDelivery?: boolean;
   sortOrder: number;
   isActive: boolean;
   variants: Array<{
@@ -1486,12 +1698,17 @@ export interface AdminUserListItem {
   referralCode?: string | null;
   referredByUserId?: number | null;
   botBlockedAt?: number | null;
+  instantDeliveryBlocked?: number;
+  instantTrustNote?: string | null;
   createdAt: number;
   isTelegramAdmin?: boolean;
   ordersCount?: number;
   completedOrdersCount?: number;
   totalSpentToman?: number;
   awaitingReceiptCount?: number;
+  approvedReceiptsCount?: number;
+  rejectedReceiptsCount?: number;
+  pendingInstantCount?: number;
   totalSubsCount?: number;
   activeSubsCount?: number;
   invitedCount?: number;
@@ -1619,6 +1836,8 @@ export interface ComprehensiveAnalytics {
     ordersCount: number;
     newUsersCount: number;
     topupsToman: number;
+    approvedReceiptsCount?: number;
+    rejectedReceiptsCount?: number;
   }>;
   userAnalytics: {
     totalUsers: number;
@@ -1657,6 +1876,11 @@ export interface ComprehensiveAnalytics {
     referralCommissionsToman: number;
     netProfitToman: number;
     marginPercent: number;
+    provisionalPendingCount?: number;
+    provisionalPendingToman?: number;
+    rejectedReceiptsCount?: number;
+    rejectedReceiptsToman?: number;
+    fraudClawbackToman?: number;
     byPaymentMethod: Record<string, number>;
     byOrderType: Record<string, number>;
     topProducts: Array<{
@@ -1820,6 +2044,14 @@ export interface AdminMetricsState {
   payingUsersCount: number;
   averagePurchasePerPayingUserToman: number;
   excludedAdminPurchases?: boolean;
+  provisionalPendingCount?: number;
+  provisionalPendingToman?: number;
+  manualPendingCount?: number;
+  rejectedReceipts7d?: number;
+  totalReviewedReceipts7d?: number;
+  expiringSoon24hCount?: number;
+  highUsage85Count?: number;
+  totalWalletLiabilityToman?: number;
   revenueBreakdown?: {
     grossRevenueToman: number;
     customerRevenueToman: number;
@@ -1945,6 +2177,17 @@ export const adminApi = {
       }>;
     }>('/sessions');
   },
+  getLoginAttempts(limit = 50) {
+    return adminFetch<{
+      attempts: Array<{
+        id: number;
+        ipAddress: string;
+        username: string;
+        attemptedAt: number;
+        succeeded: number;
+      }>;
+    }>(`/security/login-attempts?limit=${limit}`);
+  },
   revokeSession(sessionId: string) {
     return adminFetch<{ revoked: boolean }>(`/sessions/${encodeURIComponent(sessionId)}`, {
       method: 'DELETE',
@@ -1991,26 +2234,7 @@ export const adminApi = {
   getMetrics(excludeAdmins = false) {
     const qs = excludeAdmins ? '?excludeAdmins=true' : '';
     return adminFetch<{
-      metrics: {
-        totalUsers: number;
-        activeSubscriptions: number;
-        totalRevenueToman: number;
-        pendingReceipts: number;
-        payingUsersCount: number;
-        averagePurchasePerPayingUserToman: number;
-        excludedAdminPurchases?: boolean;
-        revenueBreakdown?: {
-          grossRevenueToman: number;
-          customerRevenueToman: number;
-          adminRevenueToman: number;
-          walletOrderRevenueToman: number;
-          directReceiptRevenueToman: number;
-          walletTopupApprovedToman: number;
-          todayRevenueToman: number;
-          monthRevenueToman: number;
-          adminUsersCount: number;
-        };
-      };
+      metrics: AdminMetricsState;
       failedOrders: Array<{
         order: { id: number; userId: number; orderType: string; amountToman: number; lastError: string | null };
         username: string | null;
@@ -2018,7 +2242,8 @@ export const adminApi = {
       failedArchiveCount: number;
     }>(`/metrics${qs}`);
   },
-  getProviders() {
+  getProviders(opts?: { quick?: boolean; fresh?: boolean }) {
+    const qs = opts?.quick ? '?quick=1' : opts?.fresh ? '?fresh=1' : '';
     return adminFetch<{
       providers: ProviderCapabilityItem[];
       health: Record<
@@ -2046,7 +2271,7 @@ export const adminApi = {
       >;
       extendedTelemetry?: Record<string, ProviderExtendedTelemetry | null>;
       controls?: Record<string, { killSwitch: boolean; timeoutMs: number; maxRetries: number }>;
-    }>('/providers');
+    }>(`/providers${qs}`);
   },
   getComprehensiveAnalytics(window: 'today' | '7d' | '30d' | 'all' = '30d', excludeAdmins = false) {
     return adminFetch<{ analytics: ComprehensiveAnalytics }>(
@@ -2075,6 +2300,49 @@ export const adminApi = {
       method: 'POST',
       body: fd,
     });
+  },
+  getMigrationStatus() {
+    return adminFetch<{
+      runtime: 'vps' | 'cloudflare';
+      totalRows: number;
+      tableCounts: Record<string, number>;
+      receiptBlobsCount: number;
+      receiptsBytes: number;
+      dbSizeBytes: number;
+      supportsDirectCloudflareSync: boolean;
+    }>('/system/migration/status');
+  },
+  getMigrationExportUrl(includeReceipts = true) {
+    return `/api/admin/system/migration/export-d1?includeReceipts=${includeReceipts ? 'true' : 'false'}`;
+  },
+  uploadD1MigrationSql(file: File) {
+    const fd = new FormData();
+    fd.append('file', file);
+    return adminFetch<BackupRestoreResponse & { extractedReceiptBlobs?: number; statementsApplied?: number }>(
+      '/system/migration/import-d1',
+      { method: 'POST', body: fd },
+    );
+  },
+  pushToCloudflare(body: { accountId: string; databaseId: string; apiToken: string; includeReceipts?: boolean }) {
+    return adminFetch<{
+      ok: true;
+      databaseId: string;
+      tableCounts: Record<string, number>;
+      receiptBlobsCount: number;
+      statementCount: number;
+    }>('/system/migration/push-to-cloudflare', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  pullFromCloudflare(body: { accountId: string; databaseId: string; apiToken: string }) {
+    return adminFetch<BackupRestoreResponse & { extractedReceiptBlobs?: number }>(
+      '/system/migration/pull-from-cloudflare',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    );
   },
   getCompatStatus() {
     return adminFetch<{ compat: CompatStatusPayload }>('/system/compat/status');
@@ -2288,6 +2556,7 @@ export const adminApi = {
         totalTopupsToman: number;
         totalCommissionsToman: number;
         totalRefundsToman: number;
+        totalClawbacksToman?: number;
         netFlowToman: number;
         byType?: Array<{
           type: string;
@@ -2307,15 +2576,51 @@ export const adminApi = {
       },
     );
   },
-  getReceipts(status?: string, q?: string) {
+  getReceipts(status?: string, q?: string, instantFilter?: 'instant_pending' | 'manual_pending') {
     const qs = new URLSearchParams();
     if (status && status !== 'all') qs.set('status', status);
     if (q?.trim()) qs.set('q', q.trim());
+    if (instantFilter) qs.set('instantFilter', instantFilter);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return adminFetch<{
       receipts: AdminReceiptRow[];
-      counts?: { pending: number; approved: number; rejected: number; all: number };
+      counts?: {
+        pending: number;
+        approved: number;
+        rejected: number;
+        instantPending?: number;
+        manualPending?: number;
+        all: number;
+      };
     }>(`/receipts${suffix}`);
+  },
+  getReceiptImpact(id: number) {
+    return adminFetch<{ impact: ReceiptImpactSummary }>(`/receipts/${id}/impact`);
+  },
+  enforceReceipt(
+    id: number,
+    body: { mode: 'auto_revoke' | 'manual_resolved'; restrictUserInstant?: boolean; note?: string },
+  ) {
+    return adminFetch<{
+      ok: boolean;
+      enforcement?: EnforceRejectedResult;
+      receipt?: AdminReceiptRow['receipt'];
+    }>(`/receipts/${id}/enforce`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+  batchApproveReceipts(receiptIds: number[]) {
+    return adminFetch<{
+      total: number;
+      approved: number;
+      skipped: number;
+      failed: number;
+      results: Array<{ receiptId: number; outcome: string; provisioningOutcome?: string }>;
+    }>('/receipts/batch-approve', {
+      method: 'POST',
+      body: JSON.stringify({ receiptIds }),
+    });
   },
   getSystemLogs(params: { level?: string; q?: string; limit?: number; offset?: number } = {}) {
     const qs = new URLSearchParams();
@@ -2449,6 +2754,17 @@ export const adminApi = {
       method: 'POST',
     });
   },
+  resendSubscription(id: number) {
+    return adminFetch<{ sent: boolean }>(`/subscriptions/${id}/resend`, {
+      method: 'POST',
+    });
+  },
+  rollbackSubscriptionRenewal(id: number) {
+    return adminFetch<{ action: string; subscriptionId: number; note: string }>(
+      `/subscriptions/${id}/rollback-renewal`,
+      { method: 'POST' },
+    );
+  },
   getSanaeiSubDiagnostics(id: number) {
     return adminFetch<{ diagnostics: SanaeiClientDiagnostics }>(`/subscriptions/${id}/sanaei-details`);
   },
@@ -2475,13 +2791,23 @@ export const adminApi = {
     decision: 'approved' | 'rejected',
     rejectionReason?: string,
     approvedAmountToman?: number,
+    opts?: { enforcementMode?: 'auto_revoke' | 'manual_only'; restrictUserInstant?: boolean },
   ) {
-    return adminFetch<{ outcome: string; underpaid?: boolean }>(`/receipts/${id}/review`, {
+    return adminFetch<{
+      outcome: string;
+      underpaid?: boolean;
+      provisionalUnderpaidShortfallToman?: number;
+      provisioningOutcome?: string;
+      enforcement?: EnforceRejectedResult;
+      receipt?: AdminReceiptRow['receipt'];
+    }>(`/receipts/${id}/review`, {
       method: 'POST',
       body: JSON.stringify({
         decision,
         rejectionReason,
         ...(approvedAmountToman !== undefined ? { approvedAmountToman } : {}),
+        ...(opts?.enforcementMode ? { enforcementMode: opts.enforcementMode } : {}),
+        ...(opts?.restrictUserInstant !== undefined ? { restrictUserInstant: opts.restrictUserInstant } : {}),
       }),
     });
   },
@@ -2612,7 +2938,9 @@ export const adminApi = {
       | 'bot_blocked'
       | 'has_pending_ticket'
       | 'zero_orders'
-      | 'trial_no_purchase' = 'all',
+      | 'trial_no_purchase'
+      | 'instant_blocked'
+      | 'has_rejected_receipt' = 'all',
     extra: {
       minBalance?: string;
       minSpent?: string;
@@ -2662,13 +2990,32 @@ export const adminApi = {
   },
   getUserDetail(id: number) {
     return adminFetch<{
-      user: { id: number; username: string | null; firstName?: string | null; walletBalance: number; isBanned: number };
+      user: {
+        id: number;
+        username: string | null;
+        firstName?: string | null;
+        lastName?: string | null;
+        walletBalance: number;
+        isBanned: number;
+        botBlockedAt?: number | null;
+        instantDeliveryBlocked?: number;
+        instantTrustNote?: string | null;
+        adminNotes?: string | null;
+        customCommissionPercent?: number | null;
+        referralCode?: string | null;
+        referredByUserId?: number | null;
+        createdAt?: number;
+      };
       hasActiveTrial: boolean;
       telegramAdminRecord?: TelegramAdminEntry | null;
       stats?: {
         completedPurchaseCount: number;
         totalSpentToman: number;
         averagePurchaseToman: number;
+        approvedReceiptsCount?: number;
+        rejectedReceiptsCount?: number;
+        pendingInstantCount?: number;
+        manualPendingCount?: number;
       };
       subscriptions: Array<{
         id: number;
@@ -2678,14 +3025,26 @@ export const adminApi = {
         upstreamId: string;
         subscriptionUrl?: string;
         status: string;
+        usedBytes?: number;
+        totalBytes?: number;
+        expiresAtMs?: number | null;
+        createdAtMs?: number;
         isTrial?: boolean;
+        canDisable?: boolean;
+        canResetUsage?: boolean;
+        canRevoke?: boolean;
+        canUpdateLimits?: boolean;
+        isSanaei?: boolean;
       }>;
       orders?: Array<{
         id: number;
         orderType: string;
+        paymentMethod?: string;
         providerKey: string;
         amountToman: number;
         status: string;
+        isProvisional?: number;
+        canRollbackRenewal?: boolean;
         desiredUsername?: string | null;
         lastError?: string | null;
         cardNumberSnapshot: string | null;
@@ -2693,18 +3052,33 @@ export const adminApi = {
       }>;
       receipts?: Array<{
         id: number;
+        orderId?: number | null;
         purpose: string;
         amountToman: number;
         approvedAmountToman: number | null;
-        status: string;
+        status: 'pending' | 'approved' | 'rejected';
+        instantProvisioned?: number;
+        provisionalWalletCreditToman?: number;
+        enforcementStatus?: string;
+        enforcementSummaryJson?: string | null;
+        rejectionReason?: string | null;
         cardNumberSnapshot: string | null;
         imagePath: string | null;
         createdAt: number;
       }>;
-      transactions: Array<{ id: number; type: string; amountToman: number; note: string | null; createdAt?: number }>;
+      transactions: Array<{ id: number; type: string; amountToman: number; balanceAfter?: number; note: string | null; createdAt?: number }>;
       messages?: AdminUserMessageRow[];
       messagesTotal?: number;
     }>(`/users/${id}`);
+  },
+  updateUserInstantTrust(id: number, blocked: boolean, note?: string | null) {
+    return adminFetch<{ user: { id: number; instantDeliveryBlocked: number; instantTrustNote: string | null } }>(
+      `/users/${id}/instant-trust`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ blocked, note: note ?? null }),
+      },
+    );
   },
   getUserMessages(id: number, limit = 50, offset = 0) {
     return adminFetch<{ messages: AdminUserMessageRow[]; total: number }>(
@@ -2775,7 +3149,7 @@ export const adminApi = {
       body: JSON.stringify(patch),
     });
   },
-  verifyChannel(kind: 'archive' | 'alerts', chatId: string) {
+  verifyChannel(kind: 'archive' | 'alerts' | 'forced_join', chatId: string) {
     return adminFetch<{ ok: boolean; channel: ChannelState; message: string }>(
       `/settings/channels/${kind}/verify`,
       {
@@ -2867,6 +3241,12 @@ export const adminApi = {
     return adminFetch<{ deliveredChats: number; alertsChannelDelivered: boolean }>('/telegram/test-alert', {
       method: 'POST',
     });
+  },
+  registerTelegramWebhook() {
+    return adminFetch<{ ok: boolean; skipped?: boolean; webhookUrl?: string; detail: string }>(
+      '/telegram/register-webhook',
+      { method: 'POST' },
+    );
   },
   getSystemUpdates(refresh = false) {
     return adminFetch<{ updates: SystemUpdateStatus }>(`/system/updates${refresh ? '?refresh=1' : ''}`);

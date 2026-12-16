@@ -23,6 +23,7 @@ import { CampaignService } from '../src/services/campaign.service.js';
 import { CardPoolService } from '../src/services/card-pool.service.js';
 import { CatalogService } from '../src/services/catalog.service.js';
 import { ChannelService } from '../src/services/channel.service.js';
+import { InstantDeliveryService } from '../src/services/instant-delivery.service.js';
 import { NotifierService } from '../src/services/notifier.service.js';
 import { OrderService } from '../src/services/order.service.js';
 import { PricingService } from '../src/services/pricing.service.js';
@@ -70,6 +71,8 @@ export class MockVpnAdapter implements VpnProviderAdapter {
   public readonly capabilities: ProviderCapabilities;
   public createCalls = 0;
   public renewCalls = 0;
+  public disableCalls: string[] = [];
+  public enableCalls: string[] = [];
   public failNextWith: Error | null = null;
   public nextStatus: ProviderLiveStatus = {
     upstreamId: 'up-1001',
@@ -162,6 +165,16 @@ export class MockVpnAdapter implements VpnProviderAdapter {
       expiresAtMs: Date.now() + 30 * 86_400_000,
       status: 'active',
     };
+  }
+
+  async enableSubscription(upstreamId: string): Promise<void> {
+    this.enableCalls.push(upstreamId);
+    this.nextStatus = { ...this.nextStatus, upstreamId, status: 'active' };
+  }
+
+  async disableSubscription(upstreamId: string): Promise<void> {
+    this.disableCalls.push(upstreamId);
+    this.nextStatus = { ...this.nextStatus, upstreamId, status: 'disabled' };
   }
 }
 
@@ -277,6 +290,18 @@ export function buildWiredTestServices(sqlite: SqliteClient, db: AppDatabase) {
     provisioningService,
     notifierService,
   );
+  const instantDeliveryService = new InstantDeliveryService(
+    sqlite,
+    db,
+    registry,
+    settingsService,
+    receiptService,
+    walletService,
+    orderService,
+    provisioningService,
+    subscriptionService,
+    notifierService,
+  );
 
   return {
     sqlite,
@@ -303,6 +328,7 @@ export function buildWiredTestServices(sqlite: SqliteClient, db: AppDatabase) {
     channelService,
     notifierService,
     receiptArchiveService,
+    instantDeliveryService,
     campaignService,
     assuranceService,
   };

@@ -47,3 +47,12 @@ npm-debug.log*
 Thumbs.db
 tmp/
 temp/
+
+# Local notes & tool state
+.gemini/
+.claude/
+.cursor/
+.agent*/
+*.local.md
+*vps*.md
+

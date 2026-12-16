@@ -21,6 +21,7 @@ import { PasarGuardClient } from '../providers/pasargad/client.js';
 import { SanaeiClient } from '../providers/sanaei/client.js';
 import { SolidLayerClient } from '../providers/solidlayer/client.js';
 import { isSafeProviderHttpUrl } from '../services/panel.service.js';
+import { registerTelegramWebhookAndMenu } from '../services/telegram-setup.js';
 
 export const SETUP_SESSION_COOKIE = 'sf_setup_session';
 
@@ -152,6 +153,43 @@ export async function probeTelegramToken(token: string): Promise<{ ok: boolean; 
     };
   } catch (err) {
     return { ok: false, detail: scrubSecretString(err instanceof Error ? err.message : 'Telegram connection failed') };
+  }
+}
+
+export async function probeTelegramChannel(
+  token: string,
+  chatId: string,
+): Promise<{ ok: boolean; title?: string; detail: string }> {
+  const cleanToken = token.trim();
+  const cleanChat = chatId.trim();
+  if (!cleanToken || !/^\d{6,14}:[A-Za-z0-9_-]{20,}$/.test(cleanToken)) {
+    return { ok: false, detail: 'Provide a valid Telegram Bot Token first.' };
+  }
+  if (!/^-?\d{5,20}$/.test(cleanChat) && !cleanChat.startsWith('@')) {
+    return { ok: false, detail: 'Channel ID must be numeric (e.g. -1001234567890) or @username.' };
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${cleanToken}/getChat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: cleanChat }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      result?: { title?: string; username?: string };
+      description?: string;
+    } | null;
+    if (!res.ok || !json?.ok) {
+      return {
+        ok: false,
+        detail: scrubSecretString(json?.description || `Telegram HTTP ${res.status} (ensure bot is channel admin)`),
+      };
+    }
+    const title = json.result?.title || json.result?.username || cleanChat;
+    return { ok: true, title, detail: `Verified channel: ${title}` };
+  } catch (err) {
+    return { ok: false, detail: scrubSecretString(err instanceof Error ? err.message : 'Channel check failed') };
   }
 }
 
@@ -289,20 +327,30 @@ const SETUP_HTML = `<!doctype html>
       </div>
     </section>
     <section class="card">
-      <h2>2. Telegram Bot &amp; Admin Bootstrap</h2>
+      <h2>2. Telegram Bot, Channels &amp; Admin Bootstrap</h2>
       <div class="grid">
         <label>Telegram Bot Token <input name="TELEGRAM_BOT_TOKEN" id="tg-token" type="password" autocomplete="off" placeholder="123456789:AA..." /></label>
         <label>Admin Numeric IDs (comma-separated) <input name="ADMIN_IDS" placeholder="100000001" /></label>
         <label>Admin Panel Username <input name="BOOTSTRAP_ADMIN_USERNAME" placeholder="admin" /></label>
         <label>Admin Panel Password (min 12 chars) <input name="BOOTSTRAP_ADMIN_PASSWORD" type="password" autocomplete="new-password" /></label>
+        <label>Receipt Archive Channel ID (optional) <input id="archive-chan" name="RECEIPT_ARCHIVE_CHANNEL_ID" placeholder="-1001234567890" /></label>
+        <label>Admin Alert Channel ID (optional) <input id="alert-chan" name="ADMIN_ALERT_CHANNEL_ID" placeholder="-1001234567890" /></label>
       </div>
       <div class="row">
         <button type="button" id="probe-tg">Test Telegram Token</button>
+        <button type="button" id="probe-channels">Test Channels</button>
         <label class="row"><input type="checkbox" name="autoGenerateSecrets" checked /> Auto-generate missing cryptographic keys</label>
       </div>
     </section>
     <section class="card">
-      <h2>3. Upstream Panel Provider (Optional)</h2>
+      <h2>3. Initial Bank Card (Optional)</h2>
+      <div class="grid">
+        <label>Card Number <input name="PAYMENT_CARD_NUMBER" placeholder="603799..." /></label>
+        <label>Card Holder <input name="PAYMENT_CARD_HOLDER" placeholder="Full name" /></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>4. Upstream Panel Provider (Optional)</h2>
       <div class="grid">
         <label>Provider Type
           <select id="prov-type" name="probeProviderType">
@@ -393,6 +441,28 @@ const SETUP_JS = `
     } catch (err) { show(setupMsg, err.message, false); }
   });
 
+  document.getElementById("probe-channels").addEventListener("click", async () => {
+    try {
+      const token = document.getElementById("tg-token").value;
+      const a = document.getElementById("archive-chan").value.trim();
+      const b = document.getElementById("alert-chan").value.trim();
+      if (!a && !b) return show(setupMsg, "Enter at least one channel ID first.", false);
+      const msgs = [];
+      let allOk = true;
+      if (a) {
+        const ra = await api("/api/setup/probe/channel", "POST", { token, chatId: a });
+        msgs.push("Archive: " + ra.detail);
+        if (!ra.ok) allOk = false;
+      }
+      if (b) {
+        const rb = await api("/api/setup/probe/channel", "POST", { token, chatId: b });
+        msgs.push("Alerts: " + rb.detail);
+        if (!rb.ok) allOk = false;
+      }
+      show(setupMsg, msgs.join(" | "), allOk);
+    } catch (err) { show(setupMsg, err.message, false); }
+  });
+
   document.getElementById("probe-prov").addEventListener("click", async () => {
     try {
       const r = await api("/api/setup/probe/provider", "POST", {
@@ -424,6 +494,10 @@ const SETUP_JS = `
       ADMIN_IDS: fd.get("ADMIN_IDS"),
       BOOTSTRAP_ADMIN_USERNAME: fd.get("BOOTSTRAP_ADMIN_USERNAME"),
       BOOTSTRAP_ADMIN_PASSWORD: fd.get("BOOTSTRAP_ADMIN_PASSWORD"),
+      RECEIPT_ARCHIVE_CHANNEL_ID: fd.get("RECEIPT_ARCHIVE_CHANNEL_ID"),
+      ADMIN_ALERT_CHANNEL_ID: fd.get("ADMIN_ALERT_CHANNEL_ID"),
+      PAYMENT_CARD_NUMBER: fd.get("PAYMENT_CARD_NUMBER"),
+      PAYMENT_CARD_HOLDER: fd.get("PAYMENT_CARD_HOLDER"),
       autoGenerateSecrets: fd.get("autoGenerateSecrets") === "on"
     };
     const pType = String(fd.get("probeProviderType") || "");
@@ -480,6 +554,8 @@ const completeSetupSchema = z.object({
   BOOTSTRAP_ADMIN_PASSWORD: z.string().optional().default(''),
   BOOTSTRAP_ADMIN_TELEGRAM_ID: z.coerce.number().int().positive().optional(),
   ADMIN_IDS: z.string().trim().optional().default(''),
+  PAYMENT_CARD_NUMBER: z.string().trim().optional().default(''),
+  PAYMENT_CARD_HOLDER: z.string().trim().optional().default(''),
   SOLIDLAYER_BASE_URL: z.string().trim().optional().default(''),
   SOLIDLAYER_API_KEY: z.string().trim().optional().default(''),
   PASARGAD_BASE_URL: z.string().trim().optional().default(''),
@@ -792,6 +868,18 @@ export function createSetupHttpApp(opts: SetupServerOptions): {
     return c.json(res, res.ok ? 200 : 422);
   });
 
+  app.post('/api/setup/probe/channel', async (c) => {
+    const auth = authenticateSetupRequest(c, true);
+    if (!auth.ok) return c.json({ error: { code: auth.code, message: auth.message } }, auth.status);
+    const body = (await c.req.json().catch(() => null)) as { token?: unknown; chatId?: unknown } | null;
+    const token = typeof body?.token === 'string' && body.token.trim()
+      ? body.token.trim()
+      : (opts.rawEnv.TELEGRAM_BOT_TOKEN ?? '');
+    const chatId = typeof body?.chatId === 'string' ? body.chatId : '';
+    const res = await probeTelegramChannel(token, chatId);
+    return c.json(res, res.ok ? 200 : 422);
+  });
+
   app.post('/api/setup/probe/provider', async (c) => {
     const auth = authenticateSetupRequest(c, true);
     if (!auth.ok) return c.json({ error: { code: auth.code, message: auth.message } }, auth.status);
@@ -930,6 +1018,10 @@ export function createSetupHttpApp(opts: SetupServerOptions): {
       appTitle: validatedEnv.APP_TITLE,
       usernamePrefix: validatedEnv.USERNAME_PREFIX,
       defaultLocale: validatedEnv.DEFAULT_LOCALE,
+      initialCard:
+        d.PAYMENT_CARD_NUMBER.trim() && d.PAYMENT_CARD_HOLDER.trim()
+          ? { number: d.PAYMENT_CARD_NUMBER, holder: d.PAYMENT_CARD_HOLDER }
+          : undefined,
     });
 
     // Persist scrubbed overrides in DO storage (WITHOUT plaintext BOOTSTRAP_ADMIN_PASSWORD)
@@ -950,10 +1042,20 @@ export function createSetupHttpApp(opts: SetupServerOptions): {
       await opts.onSetupCompleted(validatedEnv, cleanOverrides);
     }
 
+    const webhook = await registerTelegramWebhookAndMenu({
+      botToken: validatedEnv.TELEGRAM_BOT_TOKEN,
+      miniappDomain: validatedEnv.MINIAPP_DOMAIN,
+      publicUrl: validatedEnv.PUBLIC_URL,
+      webhookPathSecret: validatedEnv.WEBHOOK_PATH_SECRET,
+      webhookSecret: validatedEnv.TELEGRAM_WEBHOOK_SECRET,
+      menuLabel: `فروشگاه ${validatedEnv.APP_NAME}`,
+    });
+
     return c.json({
       ok: true,
       locked: true,
       nextUrl: '/',
+      webhook,
     });
   });
 

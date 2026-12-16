@@ -2,6 +2,7 @@ import { InlineKeyboard, type Bot, type Context } from 'grammy';
 import { AppError } from '../../core/domain/errors.js';
 import { scrubSecretString } from '../../core/logging/logger.js';
 import { handlePaidOrderProvisionFailure } from '../../services/order-failure.js';
+import { getCurrencyLabel, renderCheckoutTemplate } from '../../services/settings.service.js';
 import type { ResolvedTelegramAdmin } from '../../services/telegram-admin.service.js';
 import type { AppServices } from '../types.js';
 import { resolveTelegramAdminActor } from './admin-panel.js';
@@ -49,9 +50,17 @@ export async function executeTelegramReceiptDecision(
     decision: 'approved' | 'rejected';
     adminNote?: string;
     approvedAmountToman?: number;
+    enforcementMode?: 'auto_revoke' | 'manual_only';
+    restrictUserInstant?: boolean;
     answerCallback?: boolean;
   },
 ): Promise<{ ok: boolean; message: string }> {
+  const effectiveEnforcement = params.enforcementMode ?? 'auto_revoke';
+  const cfg = deps.settingsService.getAll();
+  const shouldRestrict =
+    params.decision === 'rejected' &&
+    (params.restrictUserInstant ?? cfg.instant_delivery_auto_restrict_on_reject);
+
   let res: ReturnType<typeof deps.receiptService.reviewReceipt>;
   try {
     res = deps.receiptService.reviewReceipt({
@@ -60,6 +69,8 @@ export async function executeTelegramReceiptDecision(
       adminUserId: admin.adminUserId,
       rejectionReason: params.adminNote,
       approvedAmountToman: params.approvedAmountToman,
+      enforcementMode: effectiveEnforcement,
+      restrictUserInstant: shouldRestrict,
       via: 'telegram',
     });
   } catch (err) {
@@ -105,21 +116,62 @@ export async function executeTelegramReceiptDecision(
       reviewerLabel,
     );
 
+    const rcCfg = deps.settingsService.getAll();
+    const rcCurr = escapeHtml(getCurrencyLabel(rcCfg));
     if (res.underpaid && res.receipt.approvedAmountToman) {
-      await deps.notifierService.notifyUserText(
-        res.receipt.userId,
-        `💳 رسید #${res.receipt.id} با مبلغ تعدیل‌شده <b>${res.receipt.approvedAmountToman.toLocaleString('fa-IR')} تومان</b> تایید و به کیف پول شما واریز شد (به دلیل کمتر بودن از مبلغ سفارش، سفارش ثبت نشد).`,
-      );
+      const shortfall = res.provisionalUnderpaidShortfallToman ?? 0;
+      const msg =
+        shortfall > 0
+          ? `⚠️ رسید #${res.receipt.id} با مبلغ تعدیل‌شده <b>${res.receipt.approvedAmountToman.toLocaleString('fa-IR')} ${rcCurr}</b> تایید شد؛ به دلیل فعال بودن سرویس تحویل‌آنی، مبلغ موجود کسر و <b>${shortfall.toLocaleString('fa-IR')} ${rcCurr}</b> کسری برای پیگیری ثبت گردید.`
+          : `💳 رسید #${res.receipt.id} با مبلغ تعدیل‌شده <b>${res.receipt.approvedAmountToman.toLocaleString('fa-IR')} ${rcCurr}</b> تایید و به کیف پول شما واریز شد (به دلیل کمتر بودن از مبلغ سفارش، سفارش ثبت نشد).`;
+      await deps.notifierService.notifyUserText(res.receipt.userId, msg);
     } else if (params.decision === 'rejected') {
+      let enforceMsg = '';
+      if (deps.instantDeliveryService && res.receipt.instantProvisioned === 1) {
+        const enf = await deps.instantDeliveryService.enforceRejectedReceipt({
+          receiptId: res.receipt.id,
+          adminUserId: admin.adminUserId,
+          mode: effectiveEnforcement,
+          restrictUserInstant: shouldRestrict,
+          rejectionReason: params.adminNote,
+        });
+        if (enf.disabledSubscriptionIds.length > 0 || enf.rolledBackSubscriptionIds.length > 0) {
+          enforceMsg = '\n⛔ سرویس موقت غیرفعال/برگردانده شد.';
+        }
+        if (enf.clawedBackWalletToman > 0) {
+          enforceMsg += `\n💳 مبلغ ${enf.clawedBackWalletToman.toLocaleString('fa-IR')} ${rcCurr} اعتبار تاییدنشده از کیف پول کسر شد.`;
+        }
+      }
+      const baseReject = renderCheckoutTemplate(
+        rcCfg.bot_texts.receipt_rejected_default || '❌ رسید #{receiptId} رد شد.',
+        { receiptId: res.receipt.id },
+      );
       const reasonLine = params.adminNote ? `\nدلیل: ${escapeHtml(params.adminNote)}` : '';
       await deps.notifierService.notifyUserText(
         res.receipt.userId,
-        `❌ رسید #${res.receipt.id} رد شد.${reasonLine}`,
+        `${escapeHtml(baseReject)}${reasonLine}${enforceMsg}`,
       );
     } else if (res.receipt.purpose === 'wallet_topup') {
       await deps.notifierService.notifyUserText(
         res.receipt.userId,
-        `✅ رسید #${res.receipt.id} تایید شد و کیف پول شما شارژ گردید.`,
+        escapeHtml(
+          renderCheckoutTemplate(
+            rcCfg.bot_texts.receipt_approved_topup ||
+              '✅ رسید #{receiptId} تایید نهایی شد و کیف پول شما شارژ گردید.',
+            { receiptId: res.receipt.id },
+          ),
+        ),
+      );
+    } else if (res.order && res.order.isProvisional === 1 && res.order.status === 'completed') {
+      await deps.notifierService.notifyUserText(
+        res.receipt.userId,
+        escapeHtml(
+          renderCheckoutTemplate(
+            rcCfg.bot_texts.receipt_approved_instant_order ||
+              '✅ رسید #{receiptId} تایید نهایی شد و سرویس شما به‌صورت قطعی فعال ماند.',
+            { receiptId: res.receipt.id },
+          ),
+        ),
       );
     }
 
@@ -131,8 +183,8 @@ export async function executeTelegramReceiptDecision(
     if (prov.outcome === 'completed') {
       const prefix =
         res.order.orderType === 'renew'
-          ? '✅ رسید تایید و اشتراک شما با موفقیت تمدید شد.'
-          : '✅ رسید تایید و اشتراک شما فعال شد.';
+          ? cfg.bot_texts.renew_success || '✅ رسید تایید و اشتراک شما با موفقیت تمدید شد.'
+          : cfg.bot_texts.delivery_default_caption || '✅ رسید تایید و اشتراک شما فعال شد.';
       await deps.notifierService.deliverSubscriptionToUser(
         res.order.userId,
         prov.subscription,
@@ -241,6 +293,7 @@ export function registerAdminReceiptHandlers(bot: Bot, deps: AppServices): void 
     PRESET_RECEIPT_REJECTION_REASONS.forEach((reason, idx) => {
       kb.text(`❌ ${reason}`, `rcpt:rejpreset:${receiptId}:${idx}`).row();
     });
+    kb.text('⚠️ فقط رد ثبتی (دستی)', `rcpt:rejectsoft:${receiptId}`).row();
     kb.text('✍️ دلیل دلخواه', `rcpt:rejcustom:${receiptId}`).text('⬅️ بازگشت', `rcpt:back:${receiptId}`);
     try {
       await ctx.editMessageReplyMarkup({ reply_markup: kb });
@@ -256,6 +309,23 @@ export function registerAdminReceiptHandlers(bot: Bot, deps: AppServices): void 
         });
       }
     }
+  });
+
+  bot.callbackQuery(/^rcpt:rejectsoft:(\d+)$/, async (ctx) => {
+    const receiptId = Number(ctx.match[1]);
+    const admin = verifyReceiptCallbackActor(ctx, deps, receiptId);
+    if (!admin) {
+      await ctx.answerCallbackQuery({ text: 'دسترسی غیرمجاز', show_alert: true });
+      return;
+    }
+    await executeTelegramReceiptDecision(ctx, deps, admin, {
+      receiptId,
+      decision: 'rejected',
+      enforcementMode: 'manual_only',
+      restrictUserInstant: false,
+      adminNote: 'رد ثبتی جهت بررسی دستی',
+      answerCallback: true,
+    });
   });
 
   bot.callbackQuery(/^rcpt:back:(\d+)$/, async (ctx) => {

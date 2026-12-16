@@ -12,6 +12,7 @@ import type { CatalogService } from '../services/catalog.service.js';
 import type { ChannelService } from '../services/channel.service.js';
 import type { CompatService } from '../services/compat.service.js';
 import type { GuideService } from '../services/guide.service.js';
+import type { InstantDeliveryService } from '../services/instant-delivery.service.js';
 import type { MetricsService } from '../services/metrics.service.js';
 import type { MonitoringService } from '../services/monitoring.service.js';
 import type { NotifierService } from '../services/notifier.service.js';
@@ -59,6 +60,7 @@ export interface AppServices {
   walletService: WalletService;
   receiptService: ReceiptService;
   receiptArchiveService: ReceiptArchiveService;
+  instantDeliveryService?: InstantDeliveryService;
   orderService: OrderService;
   provisioningService: ProvisioningService;
   assuranceService?: AssuranceService;
@@ -68,5 +70,12 @@ export interface AppServices {
   guideService: GuideService;
   notifierService: NotifierService;
   miniappUrl: string;
+  telegramWebhookConfig?: {
+    botToken: string;
+    webhookPathSecret: string;
+    webhookSecret: string;
+    miniappDomain: string;
+    publicUrl: string;
+  };
   bot: Bot;
 }

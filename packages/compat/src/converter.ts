@@ -11,6 +11,7 @@ import { applyMigrationsUpTo } from './migrations.js';
 import {
   AUTOINCREMENT_TABLES,
   BACKUP_FORMAT,
+  CF_ONLY_MIGRATION_TAGS,
   CF_SCHEMA_VERSION,
   CORE_SHARED_TABLES,
   detectImageExtension,
@@ -504,6 +505,7 @@ export async function convertVpsToCloudflare(opts: VpsToCfOptions): Promise<{
       maxPrefix: VPS_SCHEMA_VERSION,
       migrationsDir: opts.migrationsDir,
       recordDrizzleShaHash: true,
+      excludeTags: CF_ONLY_MIGRATION_TAGS,
     });
 
     const fkViolations = db.all('PRAGMA foreign_key_check').length;
@@ -750,11 +752,12 @@ export async function convertCloudflareToVps(opts: CfToVpsOptions): Promise<{
 
   const db = await openCompatSqlite({ engine: opts.engine });
   try {
-    // Build clean upstream VPS schema 0000..0013 (without 0014 Cloudflare-only tables)
+    // Build clean upstream VPS schema (0000..0013 + 0015, without 0014 Cloudflare-only tables)
     applyMigrationsUpTo(db, {
       maxPrefix: VPS_SCHEMA_VERSION,
       migrationsDir: opts.migrationsDir,
       recordDrizzleShaHash: true,
+      excludeTags: CF_ONLY_MIGRATION_TAGS,
     });
 
     const tableCounts: Record<string, number> = {};

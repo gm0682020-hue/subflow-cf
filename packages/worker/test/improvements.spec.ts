@@ -30,8 +30,9 @@ import {
 
 describe('Cloudflare edition improvements & semver parity', () => {
   it('parses and compares -cf.<N> semver editions accurately', () => {
-    expect(WORKER_APP_VERSION).toBe('1.1.1-cf.2');
-    expect(normalizeSemver('v1.1.1-cf.2')).toEqual([1, 1, 1, 2]);
+    expect(WORKER_APP_VERSION).toBe('1.2.1-cf.1');
+    expect(normalizeSemver('v1.2.1-cf.1')).toEqual([1, 2, 1, 1]);
+    expect(compareSemver('1.2.1-cf.1', '1.1.1-cf.2')).toBe(1);
     expect(compareSemver('1.1.1-cf.2', '1.1.1-cf.1')).toBe(1);
     expect(compareSemver('1.1.1-cf.10', '1.1.1-cf.2')).toBe(1);
     expect(compareSemver('1.1.1-cf.2', '1.1.1')).toBe(1);

@@ -1,6 +1,6 @@
 {
   "name": "@subflow/installer",
-  "version": "1.1.1-cf.2",
+  "version": "1.2.1-cf.1",
   "description": "Zero-touch automated Cloudflare installer & standalone executable wizard for SubFlow CF",
   "license": "MIT",
   "author": "mamad pour",

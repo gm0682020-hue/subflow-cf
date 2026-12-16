@@ -3,6 +3,7 @@
 > **زبان / Language:** **🇮🇷 فارسی** | [**🇬🇧 English Documentation (README.md)**](./README.md)
 
 [![مستندات انگلیسی](https://img.shields.io/badge/Docs-English%20(README.md)-0f766e)](./README.md)
+[![نسخه v1.2.1-cf.1](https://img.shields.io/badge/Release-v1.2.1--cf.1-111827)](./docs/fa/CHANGELOG.fa.md)
 [![Cloudflare Workers](https://img.shields.io/badge/Runtime-Cloudflare%20Workers%20%2B%20DO%20SQLite-F38020?logo=cloudflare&logoColor=white)](#معماری-مقایسه-با-نسخه-vps)
 [![Cloudflare Pages](https://img.shields.io/badge/Frontend-Workers%20Assets%20%7C%20Cloudflare%20Pages-F38020?logo=cloudflarepages&logoColor=white)](#روشهای-استقرار-روی-کلادفلر)
 [![Node.js >= 22](https://img.shields.io/badge/Node.js-%3E%3D22.0.0-339933?logo=node.js&logoColor=white)](#راه‌اندازی-محلی)
@@ -18,9 +19,10 @@
 
 - **هستهٔ Serverless یکپارچه (`SubFlowCoreDO`):** اجرای کامل API مبتنی بر Hono، وب‌هوک ربات تلگرام (`grammy`)، دفتر کل کیف‌پول، چرخش هوشمند کارت‌های بانکی، کد تخفیف، بازیابی خودکار سفارش‌ها (`AssuranceService`) و صفحهٔ راه‌اندازی `/setup` داخل Durable Object دارای SQLite (`new_sqlite_classes`).
 - **پشتیبانی از چندین پنل و API دلخواه:** سازگاری کامل با **SolidLayer**، **PasarGuard**، **MH-Sanaei (`3x-ui`)** و **Custom HTTP (`custom_http`)** همراه با Circuit Breaker، بررسی سلامت زنده و محافظت در برابر SSRF.
-- **مینی‌اپ Zero-Leak و پنل مدیریت دوزبانه (`FA/EN`):**
-  - مینی‌اپ فشردهٔ Preact (بودجهٔ ورود `<= 45 KB` Brotli) بدون نام پنل‌ها، پروتکل‌ها، کلمات فارسی یا CDN خارجی در باندل عمومی.
-  - پنل مدیریت راست‌به‌چپ (فارسی) و چپ‌به‌راست (انگلیسی) با گزارش سود و زیان (P&L)، بررسی تصویری رسیدها، تاریخچهٔ پیام‌های ارسالی به هر کاربر، آمار جدول‌های SQLite و بکاپ/بازیابی آنلاین.
+- **همگام‌سازی کامل با نسخهٔ `v1.2.1`:** تحویل‌آنی پیش‌فرض هنگام ارسال رسید (همراه با **ابطال خودکار** بدون منفی‌شدن کیف‌پول `fraud_clawback` و کشف رسیدهای تکراری SHA-256)، پروندهٔ ۳۶۰ درجهٔ کاربر (`Ctrl+K`)، گزارش‌های مالی اختصاصی، و ویرایش بیش از ۲۸ پیام ربات تلگرام (`bot_texts`) با اعمال واقعی عضویت اجباری (`forced_join_enabled`).
+- **مینی‌اپ Zero-Leak و پنل مدیریت ۶ گروهی (`FA/EN`):**
+  - مینی‌اپ فشردهٔ Preact همراه با فونت آفلاین **Vazirmatn (`400–700`)** بدون نام پنل‌ها، پروتکل‌ها، کلمات فارسی یا CDN خارجی در باندل عمومی.
+  - پنل مدیریت دوزبانه با طراحی ۶ گروهی، آرت‌ورک اختصاصی، چارت‌های SVG تراز شده (`tabular-nums`)، گزارش سود و زیان (P&L)، بررسی تصویری رسیدها، تاریخچهٔ پیام‌های هر کاربر، آمار جدول‌های SQLite، ابزار مبدل `@subflow/compat` و بکاپ/بازیابی آنلاین `.subflow.json.gz`.
 - **دو الگوی کامل استقرار:**
   - **روش تک‌ورکری (Single Worker + `ASSETS`):** کل سیستم (ربات، API، مینی‌اپ روی `/` و پنل مدیریت روی `/panel/` یا دامنهٔ اختصاصی) تنها با یک دستور روی یک ورکر منتشر می‌شود.
   - **روش تفکیک‌شده (Worker + دو پروژهٔ Cloudflare Pages):** مینی‌اپ و پنل ادمین به‌عنوان دو پروژهٔ مستقل Cloudflare Pages با **Service Binding (`BACKEND`)** به ورکر متصل می‌شوند و مسیرهای ادمین/داخلی میان آن‌ها کاملاً ایزوله می‌ماند.
@@ -33,7 +35,7 @@
 | بخش | نسخهٔ سرور (`subflow-public`) | نسخهٔ کلادفلر (`subflow-cf`) |
 | :--- | :--- | :--- |
 | **دیتابیس و تراکنش** | `better-sqlite3` (`WAL`, `BEGIN IMMEDIATE`) | **Durable Object SQLite** (`ctx.storage.sql` + `transactionSync` اتمیک + شبیه‌سازی دقیق `.changes`) |
-| **مایگریشن و تریگرها** | اجرای فایل‌های `0000`–`0013` روی دیسک | اجرای `0000`–`0014` از طریق ماژول `Text` ورکر با حفظ کامل تریگرها و قیود `CHECK` |
+| **مایگریشن و تریگرها** | اجرای فایل‌های `0000`–`0014` روی دیسک | اجرای `0000`–`0015` (شامل `0014_cloudflare_storage` و `0015_instant_delivery_trust_clawback`) با حفظ کامل تریگرها و قیود `CHECK` |
 | **ذخیره‌سازی رسیدها** | پوشهٔ دیسک `RECEIPTS_DIR` (`chmod 600`) | جدول `receipt_blobs` در DO SQLite + آینه‌سازی ناهمزمان اختیاری به **R2** |
 | **بکاپ و بازیابی** | فایل `.db` و جایگزینی هنگام ری‌استارت | اسنپ‌شات فشرده و اتمیک **`.subflow.json.gz`** (قابل دانلود، بایگانی تلگرامی و بازیابی آنی) |
 | **کارهای زمان‌بندی‌شده** | `setInterval` و تایمرهای `systemd` | **DO `alarm()`** + **Cron Trigger** (`* * * * *`) + ارسال دسته‌ای کمپین (حداکثر ۱۵ پیام در هر تیک) |

@@ -186,7 +186,7 @@ export class CloudflareBackupService {
       return {
         envelope: {
           format: BACKUP_FORMAT,
-          schemaVersion: '0014',
+          schemaVersion: '0015',
           architecture: 'cloudflare-do-sqlite',
           createdAt: Date.now(),
           sequences,

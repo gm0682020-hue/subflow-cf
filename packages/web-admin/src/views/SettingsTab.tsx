@@ -11,9 +11,11 @@ import {
   type SystemUpdateStatus,
   type TelegramAdminEntry,
 } from '../api/client.js';
+import brandEmblemImg from '../assets/brand-emblem.png';
 import { SvgProgressBar } from '../components/Charts.js';
 import { Field, fmtNum } from '../components/Field.js';
 import { HelpTip } from '../components/HelpTip.js';
+import { Icon } from '../components/Icon.js';
 import { PanelApiWorkspace } from '../components/PanelApiWorkspace.js';
 
 type OsKey = 'android' | 'ios' | 'windows' | 'macos' | 'linux';
@@ -29,6 +31,9 @@ export type SettingsSubtab =
   | 'ops'
   | 'texts'
   | 'apps';
+
+const RULES_SUBTABS: SettingsSubtab[] = ['trial', 'referral', 'telegram', 'channels', 'ops'];
+const TEXTS_SUBTABS: SettingsSubtab[] = ['texts', 'apps'];
 
 const EMPTY_CHANNEL: ChannelState = {
   enabled: false,
@@ -85,6 +90,9 @@ export function SettingsTab(props: {
       setSubtab(props.initialSubtab);
     }
   }, [props.initialSubtab]);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settingsObj));
+  const [textQuery, setTextQuery] = useState('');
+  const [textCategory, setTextCategory] = useState<'all' | 'general' | 'checkout' | 'walletReceipts' | 'renewTrial' | 'menus'>('all');
   const [selectedOs, setSelectedOs] = useState<OsKey>('android');
   const [newFaqQuestion, setNewFaqQuestion] = useState('');
   const [newFaqAnswer, setNewFaqAnswer] = useState('');
@@ -116,18 +124,51 @@ export function SettingsTab(props: {
     sortOrder: '0',
   });
 
-  const getChannel = (key: 'receipt_archive_channel' | 'admin_alerts_channel'): ChannelState => ({
+  const handleSaveAll = () =>
+    props.onRunAction(
+      'settings-save',
+      async () => {
+        const res = await adminApi.updateSettings(settingsObj);
+        props.onChangeSettings(res.settings);
+        setSavedSnapshot(JSON.stringify(res.settings));
+        await props.onRefreshSetup?.();
+      },
+      uiCopy.statusFeedback.savedOk,
+    );
+
+  const isDirty = JSON.stringify(settingsObj) !== savedSnapshot;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (isDirty && props.busyKey === null && subtab !== 'apis') {
+          void handleSaveAll();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDirty, props.busyKey, subtab, settingsObj]);
+
+  const getChannel = (
+    key: 'receipt_archive_channel' | 'admin_alerts_channel' | 'forced_join_channel',
+  ): ChannelState => ({
     ...EMPTY_CHANNEL,
     ...((settingsObj[key] as Partial<ChannelState> | undefined) ?? {}),
   });
 
   const setChannel = (
-    key: 'receipt_archive_channel' | 'admin_alerts_channel',
+    key: 'receipt_archive_channel' | 'admin_alerts_channel' | 'forced_join_channel',
     patch: Partial<ChannelState>,
   ) => {
+    const nextChannel = { ...getChannel(key), ...patch };
     props.onChangeSettings({
       ...settingsObj,
-      [key]: { ...getChannel(key), ...patch },
+      [key]: nextChannel,
+      ...(key === 'forced_join_channel' && patch.enabled !== undefined
+        ? { forced_join_enabled: Boolean(patch.enabled) }
+        : {}),
     });
   };
 
@@ -212,19 +253,76 @@ export function SettingsTab(props: {
 
       <section class="card stack-md">
         <div class="subtabs">
-          {(
-            ['setup', 'apis', 'cards', 'trial', 'referral', 'telegram', 'channels', 'ops', 'texts', 'apps'] as SettingsSubtab[]
-          ).map((st) => (
           <button
-            key={st}
             type="button"
-            class={`btn ${subtab === st ? 'btn-primary' : ''}`}
-            onClick={() => setSubtab(st)}
+            class={`subtab-pill ${subtab === 'setup' ? 'subtab-pill-active' : ''}`}
+            onClick={() => setSubtab('setup')}
           >
-            {uiCopy.settings.subtabs[st]}
+            {uiCopy.settings.groupTabs.setup}
           </button>
-        ))}
-      </div>
+          <button
+            type="button"
+            class={`subtab-pill ${subtab === 'apis' ? 'subtab-pill-active' : ''}`}
+            onClick={() => setSubtab('apis')}
+          >
+            {uiCopy.settings.subtabs.apis}
+          </button>
+          <button
+            type="button"
+            class={`subtab-pill ${subtab === 'cards' ? 'subtab-pill-active' : ''}`}
+            onClick={() => setSubtab('cards')}
+          >
+            {uiCopy.settings.groupTabs.payments}
+          </button>
+          <button
+            type="button"
+            class={`subtab-pill ${RULES_SUBTABS.includes(subtab) ? 'subtab-pill-active' : ''}`}
+            onClick={() => {
+              if (!RULES_SUBTABS.includes(subtab)) setSubtab('trial');
+            }}
+          >
+            {uiCopy.settings.groupTabs.rules}
+          </button>
+          <button
+            type="button"
+            class={`subtab-pill ${TEXTS_SUBTABS.includes(subtab) ? 'subtab-pill-active' : ''}`}
+            onClick={() => {
+              if (!TEXTS_SUBTABS.includes(subtab)) setSubtab('texts');
+            }}
+          >
+            {uiCopy.settings.groupTabs.texts}
+          </button>
+        </div>
+
+        {RULES_SUBTABS.includes(subtab) && (
+          <div class="tabs">
+            {RULES_SUBTABS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                class={`btn btn-sm ${subtab === st ? 'btn-primary' : ''}`}
+                onClick={() => setSubtab(st)}
+              >
+                {uiCopy.settings.subtabs[st]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {TEXTS_SUBTABS.includes(subtab) && (
+          <div class="tabs">
+            {TEXTS_SUBTABS.map((st) => (
+              <button
+                key={st}
+                type="button"
+                class={`btn btn-sm ${subtab === st ? 'btn-primary' : ''}`}
+                onClick={() => setSubtab(st)}
+              >
+                {uiCopy.settings.subtabs[st]}
+              </button>
+            ))}
+          </div>
+        )}
 
       {subtab === 'setup' && (
         <div class="stack-md">
@@ -238,7 +336,7 @@ export function SettingsTab(props: {
                 <div class="row-between">
                   <strong>{uiCopy.settings.checklistTitle}</strong>
                   <span class={`badge ${cl.isReady ? 'badge-ok' : 'badge-warn'}`}>
-                    {`${fmtNum(cl.completedCount, loc)} / ${fmtNum(cl.totalCount, loc)}`}
+                    <bdi dir="ltr">{`${fmtNum(cl.completedCount, loc)} / ${fmtNum(cl.totalCount, loc)}`}</bdi>
                   </span>
                 </div>
                 <SvgProgressBar percent={pct} />
@@ -299,7 +397,10 @@ export function SettingsTab(props: {
           })()}
 
           <div class="card stack-sm">
-            <strong>{uiCopy.settings.brandSectionTitle}</strong>
+            <div class="brand-title-row">
+              <img src={brandEmblemImg} alt="" class="hero-emblem-img" />
+              <strong>{uiCopy.settings.brandSectionTitle}</strong>
+            </div>
             <div class="metrics-grid">
               <Field label={uiCopy.settings.brandNameLabel}>
                 <input
@@ -659,6 +760,148 @@ export function SettingsTab(props: {
       {subtab === 'cards' && (
         <>
           <p class="muted">{uiCopy.settings.cardsSubtabDesc}</p>
+
+          <div class="card stack-sm">
+            <strong>{uiCopy.settings.paymentMethodsTitle}</strong>
+            <div class="row-wrap">
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.payment_card_to_card_enabled !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      payment_card_to_card_enabled: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.paymentCardEnabledLabel}</span>
+              </label>
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.payment_wallet_enabled !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      payment_wallet_enabled: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.paymentWalletEnabledLabel}</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card stack-sm card-accent-top">
+            <strong>{uiCopy.settings.instantTitle}</strong>
+            <div class="checkbox-grid">
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.instant_delivery_enabled !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_enabled: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.instantEnabledLabel}</span>
+              </label>
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.instant_delivery_renew_enabled !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_renew_enabled: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.instantRenewLabel}</span>
+              </label>
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={Boolean(settingsObj.instant_delivery_wallet_topup_enabled)}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_wallet_topup_enabled: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.instantTopupLabel}</span>
+              </label>
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.instant_delivery_block_duplicates !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_block_duplicates: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.instantBlockDupLabel}</span>
+              </label>
+              <label class="checkbox-pill">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.instant_delivery_auto_restrict_on_reject !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_auto_restrict_on_reject: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.instantAutoRestrictLabel}</span>
+              </label>
+            </div>
+            <div class="metrics-grid">
+              <Field label={uiCopy.settings.instantMaxPendingLabel}>
+                <input
+                  type="number"
+                  class="input num"
+                  min={0}
+                  max={50}
+                  value={Number(settingsObj.instant_delivery_max_pending_per_user ?? 2)}
+                  onInput={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_max_pending_per_user: Math.max(
+                        0,
+                        Number((e.target as HTMLInputElement).value) || 0,
+                      ),
+                    })
+                  }
+                />
+              </Field>
+              <Field label={uiCopy.settings.instantMaxAmountLabel}>
+                <input
+                  type="number"
+                  class="input num"
+                  min={0}
+                  step={50000}
+                  value={Number(settingsObj.instant_delivery_max_amount_toman ?? 0)}
+                  onInput={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      instant_delivery_max_amount_toman: Math.max(
+                        0,
+                        Number((e.target as HTMLInputElement).value) || 0,
+                      ),
+                    })
+                  }
+                />
+              </Field>
+            </div>
+          </div>
+
           <div class="card">
             <strong>{uiCopy.cards.title}</strong>
             <div class="metrics-grid">
@@ -675,6 +918,7 @@ export function SettingsTab(props: {
                 >
                   <option value="single_manual">{uiCopy.cards.modeSingleManual}</option>
                   <option value="round_robin">{uiCopy.cards.modeRoundRobin}</option>
+                  <option value="least_daily_volume">{uiCopy.cards.modeLeastDailyVolume}</option>
                   <option value="random">{uiCopy.cards.modeRandom}</option>
                 </select>
               </Field>
@@ -1299,6 +1543,21 @@ export function SettingsTab(props: {
                 </button>
                 <button
                   type="button"
+                  class="btn btn-sm"
+                  disabled={props.busyKey !== null}
+                  onClick={() =>
+                    void props.onRunAction('tg-reg-webhook', async () => {
+                      const res = await adminApi.registerTelegramWebhook();
+                      const st = await adminApi.getTelegramStatus().catch(() => null);
+                      if (st) setTgStatus(st);
+                      return res.detail;
+                    })
+                  }
+                >
+                  {uiCopy.settings.registerWebhookBtn}
+                </button>
+                <button
+                  type="button"
                   class="btn btn-sm btn-primary"
                   disabled={props.busyKey !== null}
                   onClick={() =>
@@ -1477,6 +1736,12 @@ export function SettingsTab(props: {
                   key: 'admin_alerts_channel' as const,
                   title: uiCopy.settings.alertsChannelTitle,
                   tip: uiCopy.tooltips.alertsChannel,
+                },
+                {
+                  kind: 'forced_join' as const,
+                  key: 'forced_join_channel' as const,
+                  title: uiCopy.settings.forcedJoinTitle,
+                  tip: uiCopy.settings.forcedJoinEnabledLabel,
                 },
               ]
             ).map((item) => {
@@ -1661,6 +1926,24 @@ export function SettingsTab(props: {
                   }
                 />
               </Field>
+              <Field label={uiCopy.settings.remindersHoursLabel}>
+                <input
+                  class="input num"
+                  type="number"
+                  min={1}
+                  max={168}
+                  value={Number(settingsObj.reminders_low_hours ?? 24)}
+                  onInput={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      reminders_low_hours: Math.max(
+                        1,
+                        Math.min(168, Number((e.target as HTMLInputElement).value) || 24),
+                      ),
+                    })
+                  }
+                />
+              </Field>
             </div>
           </div>
         </div>
@@ -1743,6 +2026,19 @@ export function SettingsTab(props: {
                   />
                 </Field>
               </div>
+              <label class="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={settingsObj.referral_show_pending_notice !== false}
+                  onChange={(e) =>
+                    props.onChangeSettings({
+                      ...settingsObj,
+                      referral_show_pending_notice: (e.target as HTMLInputElement).checked,
+                    })
+                  }
+                />
+                <span>{uiCopy.settings.referralPendingNoticeLabel}</span>
+              </label>
             </div>
 
             <div class="card stack-sm">
@@ -1936,15 +2232,50 @@ export function SettingsTab(props: {
             })()}
           </div>
 
-          <strong>{uiCopy.settings.botTextsTitle}</strong>
-          <p class="muted">{uiCopy.settings.botTextsDefaultHint}</p>
+          <div class="row-between">
+            <div>
+              <strong>{uiCopy.settings.botTextsTitle}</strong>
+              <p class="muted">{uiCopy.settings.botTextsDefaultHint}</p>
+            </div>
+            <input
+              class="input search-input"
+              placeholder={uiCopy.settings.textsSearchPlaceholder}
+              value={textQuery}
+              onInput={(e) => setTextQuery((e.target as HTMLInputElement).value)}
+            />
+          </div>
+          {uiCopy.settings.botTextsCategories && (
+            <div class="subtabs">
+              {(['all', 'general', 'checkout', 'walletReceipts', 'renewTrial', 'menus'] as const).map((catKey) => (
+                <button
+                  key={catKey}
+                  type="button"
+                  class={`subtab-pill ${textCategory === catKey ? 'subtab-pill-active' : ''}`}
+                  onClick={() => setTextCategory(catKey)}
+                >
+                  {uiCopy.settings.botTextsCategories?.[catKey] ?? catKey}
+                </button>
+              ))}
+            </div>
+          )}
           {(() => {
             const bt = (settingsObj.bot_texts as Record<string, string>) ?? {};
             const updateBt = (k: string, v: string) =>
               props.onChangeSettings({ ...settingsObj, bot_texts: { ...bt, [k]: v } });
+            const matchText = (
+              label: string,
+              val?: string,
+              cat: 'general' | 'checkout' | 'walletReceipts' | 'renewTrial' | 'menus' = 'general',
+            ) => {
+              if (textCategory !== 'all' && textCategory !== cat) return false;
+              const q = textQuery.trim().toLowerCase();
+              if (!q) return true;
+              return label.toLowerCase().includes(q) || (val ?? '').toLowerCase().includes(q);
+            };
             return (
               <>
                 <div class="texts-grid">
+                  {matchText(uiCopy.settings.welcomeText, bt.welcome, 'general') && (
                   <Field label={uiCopy.settings.welcomeText} tip={uiCopy.settings.botTextExamples.welcome}>
                     <textarea
                       class="textarea"
@@ -1955,6 +2286,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.welcome}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.cardText, bt.card_instructions, 'walletReceipts') && (
                   <Field label={uiCopy.settings.cardText} tip={uiCopy.settings.botTextExamples.card}>
                     <textarea
                       class="textarea"
@@ -1967,6 +2300,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.card}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.cardReceiptHintText, bt.card_submit_receipt_hint, 'walletReceipts') && (
                   <Field
                     label={uiCopy.settings.cardReceiptHintText}
                     tip={uiCopy.settings.botTextExamples.cardReceiptHint}
@@ -1981,6 +2316,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.cardReceiptHint}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.buyServiceTitleText, bt.buy_choose_service_title, 'checkout') && (
                   <Field
                     label={uiCopy.settings.buyServiceTitleText}
                     tip={uiCopy.settings.botTextExamples.buyServiceTitle}
@@ -1995,6 +2332,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.buyServiceTitle}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.buyServiceIntroText, bt.buy_choose_service_intro, 'checkout') && (
                   <Field
                     label={uiCopy.settings.buyServiceIntroText}
                     tip={uiCopy.settings.botTextExamples.buyServiceIntro}
@@ -2010,6 +2349,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.buyServiceIntro}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.checkoutFooterText, bt.checkout_summary_footer, 'checkout') && (
                   <Field
                     label={uiCopy.settings.checkoutFooterText}
                     tip={uiCopy.settings.botTextExamples.checkoutFooter}
@@ -2025,6 +2366,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.checkoutFooter}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.walletConfirmPromptText, bt.wallet_confirm_prompt, 'checkout') && (
                   <Field
                     label={uiCopy.settings.walletConfirmPromptText}
                     tip={uiCopy.settings.botTextExamples.walletConfirmPrompt}
@@ -2040,6 +2383,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.walletConfirmPrompt}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.walletConfirmButtonText, bt.wallet_confirm_button, 'checkout') && (
                   <Field
                     label={uiCopy.settings.walletConfirmButtonText}
                     tip={uiCopy.settings.botTextExamples.walletConfirmButton}
@@ -2053,6 +2398,8 @@ export function SettingsTab(props: {
                       }
                     />
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.walletCancelButtonText, bt.wallet_cancel_button, 'checkout') && (
                   <Field
                     label={uiCopy.settings.walletCancelButtonText}
                     tip={uiCopy.settings.botTextExamples.walletCancelButton}
@@ -2066,6 +2413,8 @@ export function SettingsTab(props: {
                       }
                     />
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.orderProcessingText, bt.order_processing_message, 'checkout') && (
                   <Field
                     label={uiCopy.settings.orderProcessingText}
                     tip={uiCopy.settings.botTextExamples.orderProcessing}
@@ -2079,6 +2428,8 @@ export function SettingsTab(props: {
                       }
                     />
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.deliveryMultiplierNoteText, bt.delivery_multiplier_note, 'checkout') && (
                   <Field
                     label={uiCopy.settings.deliveryMultiplierNoteText}
                     tip={uiCopy.settings.botTextExamples.deliveryMultiplierNote}
@@ -2094,6 +2445,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.deliveryMultiplierNote}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.supportText, bt.support_message, 'general') && (
                   <Field label={uiCopy.settings.supportText} tip={uiCopy.settings.botTextExamples.support}>
                     <textarea
                       class="textarea"
@@ -2106,6 +2459,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.support}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.faqIntroText, bt.faq_intro, 'general') && (
                   <Field label={uiCopy.settings.faqIntroText} tip={uiCopy.settings.botTextExamples.faqIntro}>
                     <textarea
                       class="textarea"
@@ -2116,6 +2471,8 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.faqIntro}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.replacementWarningText, bt.replacement_renewal_warning, 'renewTrial') && (
                   <Field
                     label={uiCopy.settings.replacementWarningText}
                     tip={uiCopy.settings.botTextExamples.replacement}
@@ -2134,6 +2491,68 @@ export function SettingsTab(props: {
                     />
                     <span class="muted">{uiCopy.settings.botTextExamples.replacement}</span>
                   </Field>
+                  )}
+                  {matchText(uiCopy.settings.instantDeliveryNoticeLabel, bt.instant_delivery_notice, 'walletReceipts') && (
+                    <Field label={uiCopy.settings.instantDeliveryNoticeLabel}>
+                      <textarea
+                        class="textarea"
+                        rows={3}
+                        value={bt.instant_delivery_notice ?? ''}
+                        onInput={(e) =>
+                          updateBt('instant_delivery_notice', (e.target as HTMLTextAreaElement).value)
+                        }
+                      />
+                    </Field>
+                  )}
+                  {matchText(uiCopy.settings.receiptSoftRejectedNoticeLabel, bt.receipt_soft_rejected_notice, 'walletReceipts') && (
+                    <Field label={uiCopy.settings.receiptSoftRejectedNoticeLabel}>
+                      <textarea
+                        class="textarea"
+                        rows={3}
+                        value={bt.receipt_soft_rejected_notice ?? ''}
+                        onInput={(e) =>
+                          updateBt('receipt_soft_rejected_notice', (e.target as HTMLTextAreaElement).value)
+                        }
+                      />
+                    </Field>
+                  )}
+                  {(uiCopy.settings.extraBotTexts ?? [])
+                    .filter((item) => matchText(item.label, bt[item.key], item.category))
+                    .map((item) => (
+                      <div key={item.key} class="text-card-item">
+                        <div class="field-label-row">
+                          <span class="field-label">{item.label}</span>
+                          <button
+                            type="button"
+                            class="btn btn-sm"
+                            title={uiCopy.settings.textsResetDefaultBtn}
+                            onClick={() => updateBt(item.key, item.example)}
+                          >
+                            <Icon name="rotate-ccw" size="xs" />
+                          </button>
+                        </div>
+                        {(item.rows ?? 1) > 1 ? (
+                          <textarea
+                            class="textarea"
+                            rows={item.rows}
+                            placeholder={item.example}
+                            value={bt[item.key] ?? ''}
+                            onInput={(e) =>
+                              updateBt(item.key, (e.target as HTMLTextAreaElement).value)
+                            }
+                          />
+                        ) : (
+                          <input
+                            class="input"
+                            placeholder={item.example}
+                            value={bt[item.key] ?? ''}
+                            onInput={(e) =>
+                              updateBt(item.key, (e.target as HTMLInputElement).value)
+                            }
+                          />
+                        )}
+                      </div>
+                    ))}
                 </div>
                 <div class="card stack-sm">
                   <Field label={uiCopy.settings.walletConfirmModeLabel}>
@@ -2227,19 +2646,25 @@ export function SettingsTab(props: {
                     </div>
                   </div>
                 )}
-                <strong>{uiCopy.settings.botMenuLabelsTitle}</strong>
-                <div class="grid">
-                  {uiCopy.settings.botMenuItems.map((item) => (
-                    <Field key={item.key} label={item.label} tip={item.example}>
-                      <input
-                        class="input"
-                        placeholder={item.example}
-                        value={bt[item.key] ?? ''}
-                        onInput={(e) => updateBt(item.key, (e.target as HTMLInputElement).value)}
-                      />
-                    </Field>
-                  ))}
-                </div>
+                {(textCategory === 'all' || textCategory === 'menus') && (
+                  <>
+                    <strong>{uiCopy.settings.botMenuLabelsTitle}</strong>
+                    <div class="grid">
+                      {uiCopy.settings.botMenuItems
+                        .filter((item) => matchText(item.label, bt[item.key], 'menus'))
+                        .map((item) => (
+                          <Field key={item.key} label={item.label} tip={item.example}>
+                            <input
+                              class="input"
+                              placeholder={item.example}
+                              value={bt[item.key] ?? ''}
+                              onInput={(e) => updateBt(item.key, (e.target as HTMLInputElement).value)}
+                            />
+                          </Field>
+                        ))}
+                    </div>
+                  </>
+                )}
                 <strong>{uiCopy.settings.botButtonEmojisTitle}</strong>
                 <span class="muted">{uiCopy.settings.botButtonEmojisHint}</span>
                 {(() => {
@@ -2427,22 +2852,44 @@ export function SettingsTab(props: {
             type="button"
             class="btn btn-primary"
             disabled={props.busyKey !== null}
-            onClick={() =>
-              void props.onRunAction(
-                'settings-save',
-                async () => {
-                  const res = await adminApi.updateSettings(settingsObj);
-                  props.onChangeSettings(res.settings);
-                  await props.onRefreshSetup?.();
-                },
-                uiCopy.statusFeedback.savedOk,
-              )
-            }
+            onClick={() => void handleSaveAll()}
           >
             {props.busyKey === 'settings-save'
               ? uiCopy.statusFeedback.saving
               : uiCopy.settings.saveSettings}
           </button>
+        </div>
+      )}
+
+      {isDirty && subtab !== 'apis' && (
+        <div class="dirty-save-bar">
+          <strong>{uiCopy.settings.unsavedBanner}</strong>
+          <div class="row-wrap">
+            <button
+              type="button"
+              class="btn btn-sm"
+              disabled={props.busyKey !== null}
+              onClick={() => {
+                try {
+                  props.onChangeSettings(JSON.parse(savedSnapshot) as Record<string, unknown>);
+                } catch {
+                  // Ignore parse issue
+                }
+              }}
+            >
+              {uiCopy.settings.discardBtn}
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              disabled={props.busyKey !== null}
+              onClick={() => void handleSaveAll()}
+            >
+              {props.busyKey === 'settings-save'
+                ? uiCopy.statusFeedback.saving
+                : uiCopy.settings.saveAllBtn}
+            </button>
+          </div>
         </div>
       )}
       </section>

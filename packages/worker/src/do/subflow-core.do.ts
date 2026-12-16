@@ -39,6 +39,7 @@ import { ChannelService } from '../services/channel.service.js';
 import { CompatService } from '../services/compat.service.js';
 import { CopyService } from '../services/copy.service.js';
 import { GuideService } from '../services/guide.service.js';
+import { InstantDeliveryService } from '../services/instant-delivery.service.js';
 import { MetricsService } from '../services/metrics.service.js';
 import { MonitoringService } from '../services/monitoring.service.js';
 import { NotifierService } from '../services/notifier.service.js';
@@ -312,6 +313,19 @@ export class SubFlowCoreDO extends DurableObject<Env> {
     notifierService.attachDb(this.db);
     notifierService.setUrlPolicy(urlPolicy);
 
+    const instantDeliveryService = new InstantDeliveryService(
+      this.sqlite,
+      this.db,
+      registry,
+      settingsService,
+      receiptService,
+      walletService,
+      orderService,
+      provisioningService,
+      subscriptionService,
+      notifierService,
+    );
+
     const receiptArchiveService = new ReceiptArchiveService(
       this.db,
       bot,
@@ -393,6 +407,7 @@ export class SubFlowCoreDO extends DurableObject<Env> {
       walletService,
       receiptService,
       receiptArchiveService,
+      instantDeliveryService,
       orderService,
       provisioningService,
       assuranceService,
@@ -402,6 +417,13 @@ export class SubFlowCoreDO extends DurableObject<Env> {
       guideService,
       notifierService,
       miniappUrl,
+      telegramWebhookConfig: {
+        botToken: envCfg.TELEGRAM_BOT_TOKEN,
+        webhookPathSecret: envCfg.WEBHOOK_PATH_SECRET,
+        webhookSecret: envCfg.TELEGRAM_WEBHOOK_SECRET,
+        miniappDomain: envCfg.MINIAPP_DOMAIN,
+        publicUrl: envCfg.PUBLIC_URL,
+      },
       bot,
     };
 

@@ -42,12 +42,14 @@ export function resolveDrizzleMigrationsDir(explicitDir?: string): string {
 export function loadMigrationsUpTo(opts: {
   maxPrefix?: string;
   migrationsDir?: string;
+  excludeTags?: readonly string[];
 } = {}): LoadedMigration[] {
   const dir = resolveDrizzleMigrationsDir(opts.migrationsDir);
   const journalPath = path.join(dir, 'meta', '_journal.json');
   const journal = JSON.parse(fs.readFileSync(journalPath, 'utf8')) as {
     entries: DrizzleJournalEntry[];
   };
+  const excluded = new Set(opts.excludeTags ?? []);
 
   const maxIdx =
     opts.maxPrefix !== undefined
@@ -56,6 +58,7 @@ export function loadMigrationsUpTo(opts: {
 
   const out: LoadedMigration[] = [];
   for (const entry of journal.entries) {
+    if (excluded.has(entry.tag)) continue;
     const entryNum = Number(entry.tag.split('_')[0] ?? entry.idx);
     if (entryNum > maxIdx) continue;
     const sqlPath = path.join(dir, `${entry.tag}.sql`);
@@ -85,6 +88,7 @@ export function applyMigrationsUpTo(
     maxPrefix?: string;
     migrationsDir?: string;
     recordDrizzleShaHash?: boolean;
+    excludeTags?: readonly string[];
   } = {},
 ): { applied: string[]; totalAfter: number } {
   const migrations = loadMigrationsUpTo(opts);

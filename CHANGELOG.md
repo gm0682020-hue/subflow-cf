@@ -5,6 +5,17 @@
 All notable changes to SubFlow Cloudflare Edition are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.2.1-cf.1] - 2026-12-16
+
+### Added
+- **Full Upstream `v1.2.1` Feature & Schema Parity (`0015_instant_delivery_trust_clawback.sql`):** Synced database schema (`0000`–`0013` + `0014_cloudflare_storage.sql` + `0015_instant_delivery_trust_clawback.sql`) inside Durable Object SQLite, adding `InstantDeliveryService`, pre-renewal state checkpoints (`renewalCheckpointJson`), Auto-Revoke with non-negative `fraud_clawback`, Soft Reject, SHA-256 duplicate receipt detection, deferred referral payouts, and Telegram bot trust flags.
+- **360-Degree User Command Drawer, 6-Group Redesign & Financial Reports:** Ported `@subflow/web-admin` & `@subflow/web-miniapp` `v1.2.1` UI including global clickable user badges + `Ctrl+K` `UserCommandDrawer` (with Telegram Admin promote/demote), `FinancialReportsTab`, Catalog net-profit margin calculator + 1-click 30d preset plans, 3-step panel cards, custom illustrations (`brand-emblem.png`, `overview-hero.webp`, `panels-cluster.webp`), offline `@fontsource/vazirmatn` (`400–700`, `tabular-nums`), and sticky Settings bar (`Ctrl+S`), preserving DO SQLite `.subflow.json.gz` backup & portability tools.
+- **Full Editable Telegram Bot Texts (`bot_texts`), Enforced Toggles & Setup Parity:** Exposed 28+ editable customer-facing bot templates with category pills, live search, and 1-click reset (`↺`), enforced `forced_join_enabled` (recheck callback + 15s TTL cache), enforced `payment_card_to_card_enabled` / `payment_wallet_enabled`, replaced hardcoded currency strings with `currency_label`, added `admin_login_attempts` audit logging, and added Telegram webhook auto-registration + initial card/channel setup inside `/setup`.
+- **Updated `@subflow/compat` Schema Mapping:** Upgraded bidirectional converter & verifier (`VPS_SCHEMA_VERSION = '0015'`, `CF_SCHEMA_VERSION = '0015'`, cleanly excluding `0014_cloudflare_storage` from VPS `.db` exports) with DO SQLite test coverage (`packages/worker/test/instant-delivery.spec.ts` + `packages/compat/test/compat-roundtrip.spec.ts`).
+
+### Fixed
+- **RTL/BiDi Alignment & Responsive Admin Fixes:** Fixed `<SvgProgressBar />` `preserveAspectRatio="none"`, isolated `@username` / `#id` / traffic `UsagePair` from BiDi reversal, aligned `byProvider` progress bars with traffic utilization, compacted `UsersTab` layout, and fixed mobile sidebar hiding & close button.
+
 ## [1.1.1-cf.2] - 2026-12-07
 
 ### Added

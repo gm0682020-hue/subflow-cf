@@ -7,7 +7,8 @@ import {
   type ProviderCapabilityItem,
   type TelegramAdminEntry,
 } from '../api/client.js';
-import { Field, fmtNum, fmtTime, normalizeDigitsInput } from '../components/Field.js';
+import { Field, fmtNum, fmtTime, normalizeDigitsInput, UserLink } from '../components/Field.js';
+import { Icon } from '../components/Icon.js';
 import { Modal } from '../components/Modal.js';
 
 export type UserFilterType =
@@ -19,7 +20,9 @@ export type UserFilterType =
   | 'trial_no_purchase'
   | 'tg_admins'
   | 'bot_blocked'
-  | 'has_pending_ticket';
+  | 'has_pending_ticket'
+  | 'instant_blocked'
+  | 'has_rejected_receipt';
 
 export interface AdminUserDetailPayload {
   user: {
@@ -232,29 +235,47 @@ export function UsersTab(props: {
 
       {props.userSummary && (
         <div class="kpi-strip">
-          <div class="card kpi">
-            <span class="muted">{uiCopy.metrics.totalUsers}</span>
-            <strong>{fmtNum(props.userSummary.totalUsers, loc)}</strong>
+          <div class="kpi card-accent-top">
+            <div class="kpi-head">
+              <span class="kpi-label">{uiCopy.metrics.totalUsers}</span>
+              <span class="kpi-icon"><Icon name="users" size="sm" /></span>
+            </div>
+            <strong class="num">{fmtNum(props.userSummary.totalUsers, loc)}</strong>
           </div>
-          <div class="card kpi">
-            <span class="muted">{uiCopy.users.filterActiveSubs}</span>
-            <strong>{fmtNum(props.userSummary.activeSubUsers, loc)}</strong>
+          <div class="kpi card-success-top">
+            <div class="kpi-head">
+              <span class="kpi-label">{uiCopy.users.filterActiveSubs}</span>
+              <span class="kpi-icon kpi-icon-success"><Icon name="subscriptions" size="sm" /></span>
+            </div>
+            <strong class="num">{fmtNum(props.userSummary.activeSubUsers, loc)}</strong>
           </div>
-          <div class="card kpi">
-            <span class="muted">{uiCopy.metrics.payingUsers}</span>
-            <strong>{fmtNum(props.userSummary.payingUsers, loc)}</strong>
+          <div class="kpi">
+            <div class="kpi-head">
+              <span class="kpi-label">{uiCopy.metrics.payingUsers}</span>
+              <span class="kpi-icon kpi-icon-info"><Icon name="orders" size="sm" /></span>
+            </div>
+            <strong class="num">{fmtNum(props.userSummary.payingUsers, loc)}</strong>
           </div>
-          <div class="card kpi">
-            <span class="muted">{uiCopy.users.filterBanned}</span>
-            <strong>{fmtNum(props.userSummary.bannedUsers, loc)}</strong>
+          <div class="kpi">
+            <div class="kpi-head">
+              <span class="kpi-label">{uiCopy.users.filterBanned}</span>
+              <span class="kpi-icon kpi-icon-danger"><Icon name="alert" size="sm" /></span>
+            </div>
+            <strong class="num">{fmtNum(props.userSummary.bannedUsers, loc)}</strong>
           </div>
-          <div class="card kpi">
-            <span class="muted">{uiCopy.users.filterBotBlocked}</span>
-            <strong>{fmtNum(props.userSummary.botBlockedUsers, loc)}</strong>
+          <div class="kpi">
+            <div class="kpi-head">
+              <span class="kpi-label">{uiCopy.users.filterBotBlocked}</span>
+              <span class="kpi-icon kpi-icon-warn"><Icon name="alert" size="sm" /></span>
+            </div>
+            <strong class="num">{fmtNum(props.userSummary.botBlockedUsers, loc)}</strong>
           </div>
-          <div class="card kpi">
-            <span class="muted">{uiCopy.metrics.walletLiability}</span>
-            <strong>{`${fmtNum(props.userSummary.totalWalletLiabilityToman, loc)} ${uiCopy.toman}`}</strong>
+          <div class="kpi card-accent-top">
+            <div class="kpi-head">
+              <span class="kpi-label">{uiCopy.metrics.walletLiability}</span>
+              <span class="kpi-icon kpi-icon-info"><Icon name="wallet" size="sm" /></span>
+            </div>
+            <strong class="num">{`${fmtNum(props.userSummary.totalWalletLiabilityToman, loc)} ${uiCopy.toman}`}</strong>
           </div>
         </div>
       )}
@@ -272,6 +293,8 @@ export function UsersTab(props: {
               { key: 'tg_admins', label: uiCopy.users.filterTgAdmins },
               { key: 'bot_blocked', label: uiCopy.users.filterBotBlocked },
               { key: 'has_pending_ticket', label: uiCopy.users.filterPendingTicket },
+              { key: 'instant_blocked', label: uiCopy.users.filterInstantBlocked },
+              { key: 'has_rejected_receipt', label: uiCopy.users.filterHasRejectedReceipt },
             ] as const
           ).map((f) => (
             <button
@@ -453,10 +476,12 @@ export function UsersTab(props: {
                     />
                   </td>
                   <td>
-                    <div class="stack-xs">
-                      <bdi dir="ltr" class="ltr-code">{u.username ? `@${u.username}` : u.firstName || '—'}</bdi>
-                      <bdi dir="ltr" class="muted mono">{u.id}</bdi>
-                    </div>
+                    <UserLink
+                      userId={u.id}
+                      username={u.username}
+                      firstName={u.firstName}
+                      onOpen={(uid) => void props.onSelectUser(uid)}
+                    />
                   </td>
                   <td class="num">{`${fmtNum(u.walletBalance, loc)} ${uiCopy.toman}`}</td>
                   <td class="num">
@@ -481,6 +506,16 @@ export function UsersTab(props: {
                       {u.isTelegramAdmin && <span class="badge badge-ok">{uiCopy.users.tgAdminBadge}</span>}
                       {u.isBanned === 1 && <span class="badge badge-err">{uiCopy.users.ban}</span>}
                       {u.botBlockedAt && <span class="badge badge-warn">{uiCopy.users.filterBotBlocked}</span>}
+                      {u.instantDeliveryBlocked ? (
+                        <span class="badge badge-err">{uiCopy.users.instantBlockedBadge}</span>
+                      ) : (
+                        <span class="badge badge-ok">{uiCopy.users.instantAllowedBadge}</span>
+                      )}
+                      {(u.rejectedReceiptsCount ?? 0) > 0 && (
+                        <span class="badge badge-warn num">
+                          {fmtNum(u.rejectedReceiptsCount ?? 0, loc)} {uiCopy.receipts.rejected}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td>
