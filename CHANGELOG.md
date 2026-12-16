@@ -20,6 +20,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - **Backup & Restore Schema Completeness:** Corrected `BACKUP_TABLE_ORDER` and restore counts to export/restore real `provider_instances` and `campaigns` tables accurately, preserve `sqlite_sequence` autoincrement counters, mirror restored `receipt_blobs` to R2 when configured, and return structured `VPS_SQLITE_CONVERSION_REQUIRED` guidance when raw `.db` files are uploaded directly.
+- **Health, Semver, KPI & UX Parity (`1.1.1-cf.2`):** Synced workspace package versions and `WORKER_APP_VERSION` to `1.1.1-cf.2`, fixed `-cf.<N>` prerelease comparison in `compareSemver()`, added cached non-blocking `/internal/health` (`?live=1` explicit probe), local subscription expiry sync using `.returning()` counts (accurate under DO SQLite index writes), `trial_no_purchase` / `has_wallet_balance` segments, document receipt + user stats callbacks in Telegram bot, and Modern Web Mini App UI (`<details>` FAQ, range sliders, `<progress>`, `<dialog>`, `/history`, `BackButton` + haptic feedback).
 
 ## [1.1.1-cf.1] - 2026-12-07
 

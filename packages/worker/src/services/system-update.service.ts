@@ -2,7 +2,7 @@ import type { AuditService } from './audit.service.js';
 
 export const DEFAULT_GITHUB_REPO = 'gm0682020-hue/subflow-cf';
 export const PUBLIC_GITHUB_REPO = DEFAULT_GITHUB_REPO;
-export const WORKER_APP_VERSION = '1.1.1-cf.1';
+export const WORKER_APP_VERSION = '1.1.1-cf.2';
 export const CANONICAL_UPGRADE_COMMAND = 'npm run deploy:all';
 
 export function resolveGithubRepoSlug(override?: string): string {
@@ -34,17 +34,18 @@ export interface SystemUpdateStatus {
   totalReleaseDownloads: number | null;
 }
 
-export function normalizeSemver(raw: string): [number, number, number] | null {
-  const m = raw.trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)/);
+export function normalizeSemver(raw: string): [number, number, number, number] | null {
+  const clean = raw.trim().replace(/^v/i, '');
+  const m = clean.match(/^(\d+)\.(\d+)\.(\d+)(?:-cf\.(\d+))?/i);
   if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ? Number(m[4]) : 0];
 }
 
 export function compareSemver(a: string, b: string): number {
   const pa = normalizeSemver(a);
   const pb = normalizeSemver(b);
   if (!pa || !pb) return 0;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     if (pa[i]! > pb[i]!) return 1;
     if (pa[i]! < pb[i]!) return -1;
   }

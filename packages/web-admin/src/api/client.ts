@@ -146,6 +146,9 @@ export interface AdminUiCopy {
     | 'repeatBuyers'
     | 'trialOnlyUsers'
     | 'walletLiability'
+    | 'adminWalletLiability'
+    | 'zeroCostWarningTitle'
+    | 'zeroCostWarningBody'
     | 'botBlockedLabel'
     | 'profitMarginPct'
     | 'dbSizeLabel'
@@ -607,6 +610,7 @@ export interface AdminUiCopy {
     saveCommissionBtn: string;
     filterActiveSubs: string;
     filterZeroOrders: string;
+    filterTrialNoPurchase: string;
     minBalanceLabel: string;
     minSpentLabel: string;
     sortByLabel: string;
@@ -665,6 +669,7 @@ export interface AdminUiCopy {
     checklistGoBtn: string;
     checklistDoneBadge: string;
     checklistTodoBadge: string;
+    checklistAdvisories: Record<'zero_cost_variants' | 'default_brand_name', string>;
     noPanelsHint: string;
     systemUpdateTitle: string;
     systemUpdateDesc: string;
@@ -1011,6 +1016,10 @@ export interface AdminUiCopy {
     | 'audAll'
     | 'audActive'
     | 'audNoOrders'
+    | 'audTrialNoPurchase'
+    | 'audHasWalletBalance'
+    | 'audExpiringSoon3d'
+    | 'audExpiredSubs'
     | 'ctaTypeLabel'
     | 'ctaTypeTip'
     | 'ctaNone'
@@ -1262,6 +1271,13 @@ export interface SetupChecklistPayload {
   completedCount: number;
   totalCount: number;
   isReady: boolean;
+  advisories?: Array<{
+    key: 'zero_cost_variants' | 'default_brand_name';
+    active: boolean;
+    count?: number;
+    currentValue?: string | null;
+    targetSubtab: string;
+  }>;
   counts: {
     panelsCount: number;
     enabledPanelsCount: number;
@@ -1616,6 +1632,8 @@ export interface ComprehensiveAnalytics {
     botBlockedUsers: number;
     conversionRatePct: number;
     totalWalletLiabilityToman: number;
+    adminWalletLiabilityToman?: number;
+    allUsersWalletLiabilityToman?: number;
     topSpenders: Array<{
       userId: number;
       username: string | null;
@@ -1634,6 +1652,7 @@ export interface ComprehensiveAnalytics {
     ordersCount: number;
     grossRevenueToman: number;
     estimatedCostToman: number;
+    zeroCostVariantsCount?: number;
     promoDiscountsToman: number;
     referralCommissionsToman: number;
     netProfitToman: number;
@@ -2584,7 +2603,16 @@ export const adminApi = {
   },
   searchUsers(
     q: string,
-    filter: 'all' | 'banned' | 'has_subs' | 'active_subs' | 'tg_admins' | 'bot_blocked' | 'has_pending_ticket' | 'zero_orders' = 'all',
+    filter:
+      | 'all'
+      | 'banned'
+      | 'has_subs'
+      | 'active_subs'
+      | 'tg_admins'
+      | 'bot_blocked'
+      | 'has_pending_ticket'
+      | 'zero_orders'
+      | 'trial_no_purchase' = 'all',
     extra: {
       minBalance?: string;
       minSpent?: string;
@@ -2799,13 +2827,21 @@ export const adminApi = {
   getCampaigns() {
     return adminFetch<{
       campaigns: AdminCampaign[];
-      targetCounts: { all: number; active_subs: number; no_orders: number };
+      targetCounts: {
+        all: number;
+        active_subs: number;
+        no_orders: number;
+        trial_no_purchase?: number;
+        has_wallet_balance?: number;
+        expiring_soon_3d?: number;
+        expired_subs?: number;
+      };
     }>('/campaigns');
   },
   launchCampaign(body: {
     title: string;
     messageText: string;
-    audience: 'all' | 'active_subs' | 'no_orders';
+    audience: CampaignAudienceType;
     ctaType: 'none' | 'shop' | 'url';
     ctaLabel?: string;
     ctaUrl?: string;
@@ -2869,11 +2905,20 @@ export interface AdminPromoCode {
   createdAt: number;
 }
 
+export type CampaignAudienceType =
+  | 'all'
+  | 'active_subs'
+  | 'no_orders'
+  | 'trial_no_purchase'
+  | 'has_wallet_balance'
+  | 'expiring_soon_3d'
+  | 'expired_subs';
+
 export interface AdminCampaign {
   id: number;
   title: string;
   messageText: string;
-  audience: 'all' | 'active_subs' | 'no_orders';
+  audience: CampaignAudienceType;
   ctaLabel: string | null;
   ctaType: 'none' | 'shop' | 'url';
   ctaUrl: string | null;

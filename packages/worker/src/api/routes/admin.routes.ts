@@ -1818,7 +1818,8 @@ export function createAdminRoutes(
       filterRaw === 'tg_admins' ||
       filterRaw === 'bot_blocked' ||
       filterRaw === 'has_pending_ticket' ||
-      filterRaw === 'zero_orders'
+      filterRaw === 'zero_orders' ||
+      filterRaw === 'trial_no_purchase'
         ? filterRaw
         : 'all';
     const minBalanceRaw = c.req.query('minBalance');
@@ -2205,12 +2206,33 @@ export function createAdminRoutes(
     ];
     const completedCount = steps.filter((st) => st.done).length;
 
+    const activeVariants = activeProducts.flatMap((p) => p.variants.filter((v) => v.isActive));
+    const zeroCostVariantsCount = activeVariants.filter((v) => v.costPriceToman <= 0).length;
+    const brandNameTrim = s.brand_name.trim();
+    const defaultBrandAdvisory =
+      !brandNameTrim || brandNameTrim.toLowerCase() === 'shop' || brandNameTrim === 'SubFlow';
+    const advisories = [
+      {
+        key: 'zero_cost_variants',
+        active: zeroCostVariantsCount > 0,
+        count: zeroCostVariantsCount,
+        targetSubtab: 'catalog',
+      },
+      {
+        key: 'default_brand_name',
+        active: defaultBrandAdvisory,
+        currentValue: brandNameTrim || null,
+        targetSubtab: 'setup',
+      },
+    ];
+
     return c.json({
       checklist: {
         steps,
         completedCount,
         totalCount: steps.length,
         isReady: apisConfigured && catalogConfigured && paymentsConfigured,
+        advisories,
         counts: {
           panelsCount: panels.length,
           enabledPanelsCount: enabledPanels.length,
@@ -2414,7 +2436,13 @@ export function createAdminRoutes(
     if (!deps.campaignService) {
       return c.json({
         campaigns: [],
-        targetCounts: { all: 0, active_subs: 0, no_orders: 0 },
+        targetCounts: {
+          all: 0,
+          active_subs: 0,
+          no_orders: 0,
+          trial_no_purchase: 0,
+          has_wallet_balance: 0,
+        },
       });
     }
     return c.json({
@@ -2423,6 +2451,8 @@ export function createAdminRoutes(
         all: deps.campaignService.countTargets('all'),
         active_subs: deps.campaignService.countTargets('active_subs'),
         no_orders: deps.campaignService.countTargets('no_orders'),
+        trial_no_purchase: deps.campaignService.countTargets('trial_no_purchase'),
+        has_wallet_balance: deps.campaignService.countTargets('has_wallet_balance'),
         expiring_soon_3d: deps.campaignService.countTargets('expiring_soon_3d'),
         expired_subs: deps.campaignService.countTargets('expired_subs'),
       },
@@ -2433,6 +2463,8 @@ export function createAdminRoutes(
     if (
       raw === 'active_subs' ||
       raw === 'no_orders' ||
+      raw === 'trial_no_purchase' ||
+      raw === 'has_wallet_balance' ||
       raw === 'expiring_soon_3d' ||
       raw === 'expired_subs'
     ) {

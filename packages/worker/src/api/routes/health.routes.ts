@@ -27,7 +27,14 @@ export function createHealthRoutes(opts: {
     }
 
     const journalMode = String(opts.sqlite.pragma('journal_mode', { simple: true }) ?? 'durable-sqlite');
-    const providers = await opts.registry.healthCheckAll();
+    const live = c.req.query('live') === '1';
+    let providers: ReturnType<typeof opts.registry.getCachedHealthReport>;
+    if (live) {
+      providers = await opts.registry.healthCheckAll();
+    } else {
+      providers = opts.registry.getCachedHealthReport();
+      opts.registry.refreshHealthCacheIfStale();
+    }
     const providersOk = Object.values(providers).every((p) => p.ok);
     const allSettings = opts.settingsService?.getAll();
     const dbOk = ['wal', 'durable-sqlite', 'delete', 'memory'].includes(journalMode.toLowerCase());
@@ -35,6 +42,7 @@ export function createHealthRoutes(opts: {
     return c.json(
       {
         ok: dbOk && providersOk,
+        healthMode: live ? 'live' : 'cached',
         db: { ok: dbOk, journalMode, databaseSizeBytes: opts.sqlite.storage.sql.databaseSize },
         runtime: 'cloudflare-workers',
         providers,
